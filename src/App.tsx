@@ -7,8 +7,8 @@ import { fetchMarketCandles, marketLabel } from "./lib/market";
 import type { Candle, FeedState, Market } from "./types";
 
 function makeDemoCandles(market: Market): Candle[] {
-  const base = market === "BTCUSD" ? 49377 : 3632;
-  const step = market === "BTCUSD" ? 5.2 : 0.22;
+  const base = 49377;
+  const step = 5.2;
   return Array.from({ length: 120 }, (_, i) => {
     const close = base - step * 80 + step * i + Math.sin(i * 0.7) * step * 2;
     const open = close - step * 0.35;
@@ -17,7 +17,7 @@ function makeDemoCandles(market: Market): Candle[] {
 }
 
 export default function App() {
-  const [market, setMarket] = useState<Market>("BTCUSD");
+  const market: Market = "BTCUSD";
   const [candles, setCandles] = useState<Candle[]>([]);
   const [feed, setFeed] = useState<FeedState>("connecting");
   const [error, setError] = useState("");
@@ -51,7 +51,7 @@ export default function App() {
         if (!current.length) return current;
         const next = [...current];
         const last = next[next.length - 1];
-        const tick = (market === "BTCUSD" ? 2.4 : 0.11) * (Math.random() - 0.48);
+        const tick = 2.4 * (Math.random() - 0.48);
         const close = Math.max(0.01, last.close + tick);
         next[next.length - 1] = { ...last, high: Math.max(last.high, close), low: Math.min(last.low, close), close };
         return next;
@@ -67,7 +67,7 @@ export default function App() {
     setDemoMode(true);
     setError("");
   }
-  const format = (n?: number) => n == null ? "—" : market === "BTCUSD" ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : n.toFixed(3);
+  const format = (n?: number) => n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const feedText = feed === "live" ? "LIVE MT5" : feed === "demo" ? "DEMO DATA" : feed === "connecting" ? "CONNECTING" : feed === "delayed" ? "DELAYED" : "OFFLINE";
   const directionClass = signal?.direction === "BUY" ? "positive" : signal?.direction === "SELL" ? "negative" : "neutral";
   return <main className="app-shell">
@@ -77,7 +77,7 @@ export default function App() {
     </header>
     <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> JUSTMARKETS MT5 MARKET INTELLIGENCE</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>BTCUSD.s market analysis and M15 scenario projections.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.2.0 · PAPER TEST</strong></div></section>
     <nav className="market-tabs" aria-label="Market selection">
-      <button className={market === "BTCUSD" ? "market-tab active" : "market-tab"} onClick={() => setMarket("BTCUSD")}><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTCUSD.s</small></span></button>
+      <div className="market-tab active" aria-label="Locked market BTCUSD.s"><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTCUSD.s</small></span></div>
       <div className="tab-spacer"/><span className="interval-select">FIXED TIMEFRAME <strong>M15</strong></span>
       <button className="icon-button" onClick={() => void load()} disabled={busy} aria-label="Refresh market data"><RefreshCw size={16} className={busy ? "spin" : ""}/></button>
     </nav>
