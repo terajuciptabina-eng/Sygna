@@ -19,9 +19,9 @@ Status date: 2026-12-27
 - [x] Broker-side OrderCalcMargin diagnostics for BUY and SELL.
 - [x] Volume min/max/step validation diagnostics.
 - [x] Broker spread measured in points.
-- [ ] Configured maximum spread threshold based on broker-observed M15 BTCUSD.s data.
+- [x] Configured provisional 500-point maximum spread threshold from observed M15 BTCUSD.s quote; [ ] forward-test calibration remains pending.
 - [ ] Enforced stop-loss risk check against the proposed trade cap in the execution preflight.
-- [x] Persistent daily start-of-day equity baseline, broker-server-day rollover and persisted equity-loss lock (feature branch; terminal testing pending).
+- [x] Persistent daily start-of-day equity baseline, broker-server-day rollover and persisted equity-loss lock (feature branch; terminal testing pending).\n- [x] Fail closed if persisted baseline/cash-flow state is incomplete or a position carried into the broker day prevents exact opening-equity reconstruction.
 - [x] Daily baseline and triggered lock persisted in MT5 terminal Global Variables, keyed by account + broker-server hash + server date; restart/reconnect/day-rollover test still pending.
 - [ ] One-position account-wide BTCUSD.s guard.
 - [x] Closed signal-bar timestamp persisted before signal evaluation; order-attempt idempotency remains a separate future execution gate.
@@ -33,7 +33,7 @@ Status date: 2026-12-27
 - [x] GitHub source reviewed.
 - [x] Changes isolated on feature branch.
 - [x] Changed EA source read back from GitHub and inspected for order API calls.
-- [ ] MetaEditor compile evidence.
+- [ ] MetaEditor compile evidence for the latest diagnostic EA and BTC bridge (latest code changed after prior user compile).
 - [ ] JustMarkets-Live6 broker contract output.
 - [ ] Historical BTCUSD.s M15 Strategy Tester report.
 - [ ] Demo forward-test journal and broker history reconciliation.
