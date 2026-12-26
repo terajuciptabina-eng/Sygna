@@ -32,55 +32,59 @@ jobs:
 
       - run: npm install
 
-      - name: Build
-        run: npm run build
-        env:
-          VITE_MARKET_API_BASE: ${{ secrets.VITE_MARKET_API_BASE }}
-
-      - name: Ensure Cloudflare Pages project exists
+      - name: Resolve Worker endpoint and configure Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node --input-type=module <<'NODE'
-          const base = 'https://api.cloudflare.com/client/v4';
-          const headers = {
-            Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-            'Content-Type': 'application/json'
-          };
-          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
-          const endpoint = `${base}/accounts/${account}/pages/projects`;
-          const listResponse = await fetch(endpoint, { headers });
-          const list = await listResponse.json();
-          if (!listResponse.ok || !list.success) {
-            console.error('Unable to list Cloudflare Pages projects:', JSON.stringify(list.errors || list));
-            process.exit(1);
+          const base='https://api.cloudflare.com/client/v4';
+          const headers={Authorization:`Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,'Content-Type':'application/json'};
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID;
+          async function api(path,opts={}) {
+            const r=await fetch(base+path,{headers,...opts});
+            const j=await r.json();
+            if(!r.ok||!j.success) throw new Error(path+': '+JSON.stringify(j.errors||j));
+            return j.result;
           }
-          const exists = (list.result || []).some(project => project.name === 'sygna');
-          if (exists) {
-            console.log('Cloudflare Pages project sygna already exists.');
+          const sub=await api(`/accounts/${account}/workers/subdomain`);
+          if(!sub.subdomain) throw new Error('Cloudflare Workers subdomain is not configured.');
+          const workerUrl=`https://sygna-mt5-bridge.${sub.subdomain}.workers.dev`;
+          const project=await api(`/accounts/${account}/pages/projects/sygna`);
+          const cfg=project.deployment_configs||{};
+          for(const envName of ['production','preview']) {
+            cfg[envName]=cfg[envName]||{};
+            cfg[envName].env_vars=cfg[envName].env_vars||{};
+            cfg[envName].env_vars.VITE_MARKET_API_BASE={type:'plain_text',value:workerUrl};
+          }
+          await api(`/accounts/${account}/pages/projects/sygna`,{method:'PATCH',body:JSON.stringify({deployment_configs:cfg})});
+          console.log('Configured Pages market API endpoint:',workerUrl);
+          const domains=await api(`/accounts/${account}/pages/projects/sygna/domains`);
+          if(!(domains||[]).some(x=>x.name==='sygna.hellogomogie.com')) {
+            await api(`/accounts/${account}/pages/projects/sygna/domains`,{method:'POST',body:JSON.stringify({name:'sygna.hellogomogie.com'})});
+            console.log('Attached custom domain sygna.hellogomogie.com to Pages.');
+          } else console.log('Custom domain already attached to Pages.');
+          const zones=await api('/zones?name=hellogomogie.com&status=active');
+          const zone=zones.find(z=>z.name==='hellogomogie.com');
+          if(!zone) throw new Error('Active Cloudflare zone hellogomogie.com not found in this account; cannot update DNS automatically.');
+          const dns=await api(`/zones/${zone.id}/dns_records?name=sygna.hellogomogie.com`);
+          const cname=dns.find(x=>x.type==='CNAME');
+          for(const rec of dns.filter(x=>x.type!=='CNAME')) {
+            await api(`/zones/${zone.id}/dns_records/${rec.id}`,{method:'DELETE'});
+            console.log('Removed conflicting DNS record:',rec.type);
+          }
+          if(cname) {
+            await api(`/zones/${zone.id}/dns_records/${cname.id}`,{method:'PUT',body:JSON.stringify({type:'CNAME',name:'sygna',content:'sygna.pages.dev',ttl:1,proxied:false})});
           } else {
-            const createResponse = await fetch(endpoint, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify({
-                name: 'sygna',
-                production_branch: 'main',
-                build_config: {
-                  build_command: 'npm run build',
-                  destination_dir: 'dist',
-                  root_dir: '/'
-                }
-              })
-            });
-            const created = await createResponse.json();
-            if (!createResponse.ok || !created.success) {
-              console.error('Unable to create Cloudflare Pages project:', JSON.stringify(created.errors || created));
-              process.exit(1);
-            }
-            console.log('Created Cloudflare Pages project sygna.');
+            await api(`/zones/${zone.id}/dns_records`,{method:'POST',body:JSON.stringify({type:'CNAME',name:'sygna',content:'sygna.pages.dev',ttl:1,proxied:false})});
           }
+          console.log('DNS CNAME configured: sygna -> sygna.pages.dev');
           NODE
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_MARKET_API_BASE: ${{ secrets.VITE_MARKET_API_BASE }}
 
       - name: Deploy Pages
         uses: cloudflare/wrangler-action@v3
