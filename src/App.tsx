@@ -20,7 +20,7 @@ export default function App() {
   const load = useCallback(async () => {
     setBusy(true); setError(""); setFeed("connecting");
     try {
-      const data = market === "BTCUSDT" ? await fetchBtcCandles(interval) : await fetchGoldCandles();
+      const data = market === "BTCUSDT" ? await fetchBtcCandles(interval) : await fetchGoldCandles(interval);
       setCandles(data); setUpdated(Date.now()); setFeed("live");
     } catch (e) {
       setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable");
@@ -68,13 +68,13 @@ export default function App() {
     </section>
     <section className="content-grid">
       <article className="panel chart-panel"><div className="panel-heading"><div><div className="panel-kicker">PRICE ACTION / PROJECTION</div><h2>{marketLabel(market)}</h2></div><span className="chart-legend"><i className="legend-candle"/> Actual <i className="legend-projection"/> Scenario</span></div>
-        {candles.length ? <MarketChart candles={candles} signal={signal} market={market}/> : <div className="chart-empty"><Activity size={28}/><b>{feed === "offline" ? "Market data unavailable" : "Waiting for market data"}</b><span>Chart will appear when a valid market feed is received.</span></div>}
+        {candles.length ? <MarketChart candles={candles} signal={signal} market={market} interval={interval}/> : <div className="chart-empty"><Activity size={28}/><b>{feed === "offline" ? "Market data unavailable" : "Waiting for market data"}</b><span>Chart will appear when a valid market feed is received.</span></div>}
         <div className="chart-foot"><span><i className="legend-candle"/> Historical OHLC candles</span><span><i className="legend-projection"/> Illustrative scenario path, not a guaranteed forecast</span></div>
       </article>
       <aside className="panel signal-panel"><div className="panel-heading"><div><div className="panel-kicker">SIGNAL ENGINE</div><h2>Trade setup</h2></div><Crosshair size={19}/></div>
         {signal ? <><div className={`signal-banner ${directionClass}`}><div><span>DETECTED DIRECTION</span><strong>{signal.direction}</strong></div><span className="signal-score"><Gauge size={15}/> {signal.score} SCORE</span></div>
           <div className="levels"><div><span>ENTRY ZONE</span><b>{format(signal.entryLow)} — {format(signal.entryHigh)}</b></div><div><span>STOP LOSS</span><b className="negative">{format(signal.stopLoss)}</b></div>{signal.targets.map((target, i) => <div key={i}><span>TAKE PROFIT {i + 1}</span><b className="positive">{format(target)}</b></div>)}</div>
-          <div className="rationale"><b>WHY THIS SETUP?</b>{signal.rationale.map((r, i) => <p key={i}>• {r}</p>)}</div>
+          }\n          <div className="rationale"><b>WHY THIS SETUP?</b>{signal.rationale.map((r, i) => <p key={i}>• {r}</p>)}</div>
         </> : <div className="chart-empty compact"><BrainCircuit size={25}/><b>Insufficient candles</b><span>At least 55 candles are required before analysis.</span></div>}
         <div className="disclaimer"><ShieldCheck size={15}/><span>Decision support only. Validate every setup independently. No order is placed.</span></div>
       </aside>
