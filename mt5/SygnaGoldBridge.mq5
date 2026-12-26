@@ -1,7 +1,7 @@
 #property strict
 #property version "1.10"
 #property description "SYGNA JustMarkets MT5 candle bridge for BTCUSD.s and XAUUSD.s. Data only."
-input string SygnaEndpoint="https://sygna-mt5-bridge.terajucitabina.workers.dev/api/mt5/candles";
+input string SygnaEndpoint="https://sygna-mt5-bridge.terajuciptabina.workers.dev/api/mt5/candles";
 input string SygnaToken="SET_YOUR_WORKER_SECRET";
 input string SygnaSymbol=""; // blank uses chart symbol
 input ENUM_TIMEFRAMES SygnaTimeframe=PERIOD_M15;
