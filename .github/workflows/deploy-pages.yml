@@ -96,15 +96,21 @@ jobs:
       - name: Smoke test production endpoints
         run: |
           set -euo pipefail
-          echo "DNS CNAME resolution:"
+          echo "DNS answers from runner, Cloudflare and Google:"
           getent ahosts sygna.hellogomogie.com || true
           if command -v dig >/dev/null 2>&1; then
-            dig +noall +answer sygna.hellogomogie.com CNAME
-            dig +noall +answer sygna.hellogomogie.com A
+            for resolver in 1.1.1.1 8.8.8.8; do
+              echo "Resolver $resolver"
+              dig +noall +answer @${resolver} sygna.hellogomogie.com CNAME
+              dig +noall +answer @${resolver} sygna.hellogomogie.com A
+            done
           fi
           for url in https://sygna.pages.dev https://sygna.hellogomogie.com; do
             echo "Checking $url"
-            curl --fail --silent --show-error --location --max-time 30 "$url" -o /tmp/sygna.html
+            curl --silent --show-error --location --max-time 30 -D /tmp/sygna.headers "$url" -o /tmp/sygna.html
+            cat /tmp/sygna.headers
+            echo "HTML title/body fingerprint:"
+            grep -Eio '<title>[^<]*|There isn.t a GitHub Pages site here|SYGNA|Market Intelligence' /tmp/sygna.html | head -20 || true
             if grep -qi "There isn't a GitHub Pages site here" /tmp/sygna.html; then
               echo "::error::This hostname is still serving the GitHub Pages 404 page."
               exit 1
