@@ -104,7 +104,7 @@ assert.match(signal, /OrderCalcMargin\(type,symbol,lots,entry,margin\)/,
   "execution must recalculate margin at current quote");
 assert.match(signal, /SYGNA EXECUTION VERIFIED/,
   "execution must verify resulting position and broker-side protection");
-assert.match(ea, /InpEnableLiveTrading,InpMagic/,
+assert.match(ea, /InpEnableLiveTrading,\s*InpMagic/,
   "EA must pass explicit runtime permission and magic to execution evaluator");
 assert.doesNotMatch(bridge, /\b(?:OrderSend|OrderSendAsync|PositionOpen|Buy|Sell)\s*\(/,
   "data bridge must never submit orders");
