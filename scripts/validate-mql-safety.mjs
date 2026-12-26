@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 
 const ea = readFileSync("mt5/SygnaBTCTrader.mq5", "utf8");
 const signal = readFileSync("mt5/SygnaBTCSignal.mqh", "utf8");
+const bridge = readFileSync("mt5/SygnaBTCBridge.mq5", "utf8");
+const worker = readFileSync("workers/mt5-bridge/src/index.ts", "utf8");
+const app = readFileSync("src/App.tsx", "utf8");
 
 const required = [
   [/input string InpSymbol = "BTCUSD\.s"/, "symbol must be BTCUSD.s"],
@@ -29,6 +32,14 @@ const required = [
   [/cannot persist refreshed cash-flow adjustment/, "refreshed cash flow must persist before gate passes"],
   [/adjustedEquity = equity - g_dayCashFlowNet/, "daily loss must be cash-flow adjusted"],
   [/SYGNA_D_V2_/, "new baseline key version must avoid stale legacy lock/baseline"],
+  [/hasBaseline != hasCashFlow/, "partial persisted daily state must fail closed"],
+  [/positionTime < dayStart/, "overnight positions must not produce a guessed opening-equity baseline"],
+  [/SygnaSymbol="BTCUSD\\.s"/, "data bridge must default to BTCUSD.s"],
+  [/SygnaTimeframe!=PERIOD_M15/, "data bridge must reject non-M15 timeframe"],
+  [/const SYMBOLS=new Set\\(\\["BTCUSD\\.s"\\]\\)/, "worker must accept BTCUSD.s only"],
+  [/\\["M15"\\]\\.includes\\(b\\.timeframe\\)/, "worker must accept M15 candles only"],
+  [/BTCUSD\\.s market analysis and M15/, "dashboard must describe the locked BTC M15 scope"],
+  [/FIXED TIMEFRAME/, "dashboard timeframe must be fixed, not selectable"],
   [/if\(!DailyLossAllowsNewEntry\(\)\)/, "daily guard must gate signal evaluation"],
   [/GlobalVariableSet\(key, \(double\)signalBar\)/, "closed signal bar must be persisted"],
   [/GlobalVariablesFlush\(\);/, "persistent state must be flushed to disk"],
