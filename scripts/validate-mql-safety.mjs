@@ -108,6 +108,12 @@ assert.match(signal, /OrderCalcMargin\(type,symbol,lots,entry,margin\)/,
   "execution must recalculate margin at current quote");
 assert.match(signal, /SYGNA EXECUTION VERIFIED/,
   "execution must verify resulting position and broker-side protection");
+assert.match(signal, /if\(!trade\.SetTypeFillingBySymbol\(symbol\)\)/,
+  "execution must fail closed if broker filling policy cannot be selected");
+assert.match(signal, /trade\.PositionClose\(verifiedTicket\)/,
+  "execution must attempt emergency close if a confirmed fill lacks protection");
+assert.match(signal, /SYGNA EMERGENCY CLOSE/,
+  "emergency close outcome must be logged");
 assert.match(ea, /bool liveRequested = \(InpEnableLiveTrading && dailyOK\);/,
   "EA must derive live request from explicit input and daily guard");
 assert.match(ea, /InpMaxSpreadPoints,\s*liveRequested,\s*InpMagic/,
