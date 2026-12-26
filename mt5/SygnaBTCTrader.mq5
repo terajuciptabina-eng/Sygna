@@ -122,6 +122,7 @@ void OnTick()
    datetime currentBar=iTime(InpSymbol,InpTimeframe,0);
    if(currentBar<=0 || currentBar==lastSignalBar) return;
    lastSignalBar=currentBar;
-   SygnaEvaluateBTCSignal(InpSymbol,InpTimeframe);
+   double riskBalance=(InpReferenceBalanceUSD>0.0?InpReferenceBalanceUSD:AccountInfoDouble(ACCOUNT_BALANCE));
+   SygnaEvaluateBTCSignal(InpSymbol,InpTimeframe,InpLots,InpRiskPercent,riskBalance,InpMaxSpreadPoints);
    // Signal-only release: no order-submission function is present.
 }
