@@ -8,10 +8,10 @@ input string InpSymbol = "BTCUSD.s";
 input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
 input double InpLots = 0.01;
 input double InpReferenceBalanceUSD = 180.0; // fixed USD 180 risk reference
-input double InpRiskPercent = 0.25;        // provisional diagnostic threshold
-input double InpDailyLossPercent = 1.0;    // provisional daily equity-loss lock; owner approval still required
+input double InpRiskPercent = 0.25;        // owner-approved temporary per-trade risk cap
+input double InpDailyLossPercent = 1.0;    // owner-approved daily equity-loss lock
 input int InpMaxSpreadPoints = 500;        // observed JustMarkets BTCUSD.s M15 spread ceiling in points; recalibrate from forward data
-input bool InpEnableLiveTrading = false;   // retained safety lock; no order API exists here
+input bool InpEnableLiveTrading = false;   // runtime request; compile-time release gate also required
 input ulong InpMagic = 27122601;
 
 int lastDayOfYear = -1;
@@ -332,7 +332,7 @@ int OnInit()
    PrintContractDiagnostics();
    Print("SYGNA DIAGNOSTIC-ONLY | live=", InpEnableLiveTrading,
          " | symbol=", InpSymbol, " | timeframe=M15 | lots=0.01");
-   Print("SYGNA SAFETY | no order-submission function is present in this build.");
+   Print("SYGNA SAFETY | order path is implemented but compile-time release gate is CLOSED; no live orders can be sent.");
    return INIT_SUCCEEDED;
 }
 
@@ -443,5 +443,5 @@ void OnTick()
    if(!DailyLossAllowsNewEntry())
       return;
    double base=(InpReferenceBalanceUSD>0.0?InpReferenceBalanceUSD:AccountInfoDouble(ACCOUNT_BALANCE));
-   SygnaEvaluateBTCSignal(InpSymbol,InpTimeframe,InpLots,InpRiskPercent,base,InpMaxSpreadPoints);
+   SygnaEvaluateBTCSignal(InpSymbol,InpTimeframe,InpLots,InpRiskPercent,base,InpMaxSpreadPoints,InpEnableLiveTrading,InpMagic);
 }
