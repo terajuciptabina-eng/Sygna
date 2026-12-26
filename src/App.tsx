@@ -104,8 +104,31 @@ export default function App() {
     </section>
     {demoMode && <div className="demo-warning"><ShieldCheck size={14}/> DEMO DATA ONLY — simulated prices, not JustMarkets quotes. Paper trades remain virtual.</div>}
     <PaperTradingPanel market={market} price={price} signal={signal} feedLive={feed === "live" || feed === "demo"}/>
-    <section className="lower-grid"><article className="panel"><div className="panel-heading"><div><div className="panel-kicker">MARKET CONTEXT</div><h2>Technical indicators</h2></div><Activity size={18}/></div><div className="indicator-list"><div><span>EMA 20 / EMA 50</span><b>{signal ? "Calculated" : "—"}</b></div><div><span>RSI (14)</span><b>{candles.length >= 15 ? "Calculated" : "—"}</b></div><div><span>ATR (14)</span><b>{candles.length >= 15 ? "Calculated" : "—"}</b></div><div><span>Timeframe</span><b>{interval.toUpperCase()}</b></div></div></article>
-      <article className="panel"><div className="panel-heading"><div><div className="panel-kicker">DATA CONNECTIVITY</div><h2>Feed health</h2></div><Signal size={18}/></div><div className="feed-list"><div><span><i className={market === "BTCUSD" && feed === "live" ? "status-dot live" : "status-dot"}/> JustMarkets MT5 · BTCUSD.s</span><b>{market === "BTCUSD" && feed === "live" ? "CONNECTED" : market === "BTCUSD" && feed === "demo" ? "DEMO" : "WAITING"}</b></div><div><span><i className={market === "XAUUSD" && feed === "live" ? "status-dot live" : "status-dot"}/> JustMarkets MT5 · XAUUSD.s</span><b>{market === "XAUUSD" && feed === "live" ? "CONNECTED" : market === "XAUUSD" && feed === "demo" ? "DEMO" : "WAITING"}</b></div><div><span><i className="status-dot"/> Paper trading / backtest</span><b>LOCAL PAPER MODE</b></div></div></section></section>
+    <section className="lower-grid">
+      <article className="panel">
+        <div className="panel-heading">
+          <div><div className="panel-kicker">MARKET CONTEXT</div><h2>Technical indicators</h2></div>
+          <Activity size={18}/>
+        </div>
+        <div className="indicator-list">
+          <div><span>EMA 20 / EMA 50</span><b>{signal ? "Calculated" : "—"}</b></div>
+          <div><span>RSI (14)</span><b>{candles.length >= 15 ? "Calculated" : "—"}</b></div>
+          <div><span>ATR (14)</span><b>{candles.length >= 15 ? "Calculated" : "—"}</b></div>
+          <div><span>Timeframe</span><b>{interval.toUpperCase()}</b></div>
+        </div>
+      </article>
+      <article className="panel">
+        <div className="panel-heading">
+          <div><div className="panel-kicker">DATA CONNECTIVITY</div><h2>Feed health</h2></div>
+          <Signal size={18}/>
+        </div>
+        <div className="feed-list">
+          <div><span><i className={market === "BTCUSD" && feed === "live" ? "status-dot live" : "status-dot"}/> JustMarkets MT5 · BTCUSD.s</span><b>{market === "BTCUSD" && feed === "live" ? "CONNECTED" : market === "BTCUSD" && feed === "demo" ? "DEMO" : "WAITING"}</b></div>
+          <div><span><i className={market === "XAUUSD" && feed === "live" ? "status-dot live" : "status-dot"}/> JustMarkets MT5 · XAUUSD.s</span><b>{market === "XAUUSD" && feed === "live" ? "CONNECTED" : market === "XAUUSD" && feed === "demo" ? "DEMO" : "WAITING"}</b></div>
+          <div><span><i className="status-dot"/> Paper trading / backtest</span><b>LOCAL PAPER MODE</b></div>
+        </div>
+      </article>
+    </section>
     <footer><span>SYGNA © {new Date().getFullYear()} · PERSONAL MARKET INTELLIGENCE</span><span><Clock3 size={12}/> {updated ? "Last update " + new Date(updated).toLocaleTimeString() : "Waiting for feed"}</span></footer>
   </main>;
 }
