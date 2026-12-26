@@ -55,9 +55,9 @@ Reject unless every check passes:
 6. Fixed 0.01 lot conforms to symbol volume min/max/step.
 7. `OrderCalcProfit()` succeeds for the exact 0.01 lot and entry-to-SL prices.
 8. Absolute estimated loss is within the per-trade USD risk cap.
-9. `OrderCalcMargin()` succeeds and free margin remains above the separately approved reserve.
+9. `OrderCalcMargin()` succeeds and required margin does not exceed current free margin. A separate free-margin reserve is still to be defined.
 10. Daily equity-loss lock is inactive.
-11. No open BTCUSD.s position exists.
+11. No open BTCUSD.s position exists (account-wide).
 12. No entry has already been attempted for this closed signal candle.
 
 Any missing value, API failure, invalid price or unknown state is a rejection (fail closed).
@@ -97,9 +97,9 @@ The live switch remains false in source. No live activation is part of this bran
 | MQL5 compilation | Earlier diagnostic version compiled by owner; latest source pending | Latest EA/bridge source changed after that compile; requires MetaEditor / MT5 environment |
 | Broker contract check | Partially observed | JustMarkets-Live6 BTCUSD.s M15; 0.01 lot, margin/profit calculations pass; provisional spread ceiling 500 points needs forward calibration |
 | Daily loss lock | Implemented in feature branch; not yet compiled/terminal-tested | Persistent MT5 Global Variable baseline + lock flag, account/server/date-scoped keys, daily rollover; history-based opening-equity reconstruction; fail-closed if reconstruction/persistence fails |
-| Single-position guard | Not implemented | Must be code-reviewed with netting/hedging account mode |
+| Single-position guard | Signal preflight implemented; execution-time recheck pending | Counts all account BTCUSD.s positions; blocks eligibility when any exists |
 | Duplicate-bar persistence | Implemented in diagnostic signal evaluation | Closed-bar timestamp is persisted to an MT5 terminal Global Variable before signal evaluation; restart test pending |
-| SL/TP/margin/spread preflight | Partial diagnostics only | No order execution path |
+| SL/TP/margin/spread preflight | Signal preflight implemented; execution-time recheck pending | 500-point spread ceiling, OrderCalcMargin, OrderCalcProfit risk cap, tick-normalized SL/TP and stops/freeze distance checks; no order execution path |
 | Historical backtest | Not run | Requires broker BTCUSD.s history and MT5 Strategy Tester |
 | Forward test | Not run | Requires MT5 terminal session |
 | Live activation | Prohibited in this development step | Explicit approval and all gates required |
