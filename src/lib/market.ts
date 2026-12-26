@@ -1,0 +1,17 @@
+import type { Candle, Market } from "../types";
+const BINANCE = "https://api.binance.com/api/v3";
+export async function fetchBtcCandles(interval = "15m", limit = 300): Promise<Candle[]> {
+  const response = await fetch(`${BINANCE}/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`);
+  if (!response.ok) throw new Error(`Binance returned HTTP ${response.status}`);
+  const rows: unknown[][] = await response.json();
+  return rows.map(r => ({ time: Math.floor(Number(r[0]) / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] }));
+}
+export async function fetchGoldCandles(base = import.meta.env.VITE_MARKET_API_BASE || ""): Promise<Candle[]> {
+  if (!base) throw new Error("MT5 Gold bridge is not configured");
+  const response = await fetch(`${base.replace(/\/$/, "")}/api/market/xauusd?interval=15m&limit=300`);
+  if (!response.ok) throw new Error(`Gold feed returned HTTP ${response.status}`);
+  const payload = await response.json() as { candles?: Candle[] };
+  if (!Array.isArray(payload.candles) || !payload.candles.length) throw new Error("No broker Gold candles available");
+  return payload.candles;
+}
+export function marketLabel(market: Market) { return market === "BTCUSDT" ? "Bitcoin / USDT" : "Gold / USD"; }
