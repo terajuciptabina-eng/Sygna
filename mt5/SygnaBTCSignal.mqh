@@ -80,7 +80,32 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
       riskCalcOK=OrderCalcProfit(ORDER_TYPE_SELL,symbol,lots,liveBid,stop,estimatedLoss);
    bool riskWithinBudget=(riskCalcOK && MathIsValidNumber(estimatedLoss) &&
       MathAbs(estimatedLoss)<=riskBudget);
-   bool tradeEligible=(side!="WAIT" && spreadOK && riskWithinBudget);
+   double requiredMargin=0.0;
+   ENUM_ORDER_TYPE orderType=(side=="BUY"?ORDER_TYPE_BUY:ORDER_TYPE_SELL);
+   double marginPrice=(side=="BUY"?liveAsk:liveBid);
+   bool marginCalcOK=(side!="WAIT" && marginPrice>0.0 &&
+      OrderCalcMargin(orderType,symbol,lots,marginPrice,requiredMargin));
+   bool marginOK=(marginCalcOK && requiredMargin<=AccountInfoDouble(ACCOUNT_MARGIN_FREE));
+   double minLot=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MIN);
+   double maxLot=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MAX);
+   double lotStep=SymbolInfoDouble(symbol,SYMBOL_VOLUME_STEP);
+   bool volumeOK=(lotStep>0.0 && lots>=minLot && lots<=maxLot &&
+      MathAbs((lots-minLot)/lotStep-MathRound((lots-minLot)/lotStep))<0.000001);
+   long tradeMode=SymbolInfoInteger(symbol,SYMBOL_TRADE_MODE);
+   bool tradeModeOK=(tradeMode==SYMBOL_TRADE_MODE_FULL ||
+      (side=="BUY" && tradeMode==SYMBOL_TRADE_MODE_LONGONLY) ||
+      (side=="SELL" && tradeMode==SYMBOL_TRADE_MODE_SHORTONLY));
+   int existingPositions=0;
+   for(int p=0;p<PositionsTotal();p++)
+   {
+      ulong ticket=PositionGetTicket(p);
+      if(ticket==0) continue;
+      if(PositionGetString(POSITION_SYMBOL)==symbol) existingPositions++;
+   }
+   bool exposureOK=(existingPositions==0);
+   bool quoteOK=(liveAsk>0.0 && liveBid>0.0 && liveAsk>=liveBid);
+   bool tradeEligible=(side!="WAIT" && spreadOK && riskWithinBudget &&
+      marginOK && volumeOK && tradeModeOK && exposureOK && quoteOK);
    if(side=="WAIT")
       Print("SYGNA RISK CHECK | WAIT signal; no trade evaluation.");
    else if(!spreadOK)
@@ -88,9 +113,12 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    else if(!riskCalcOK)
       Print("SYGNA RISK CHECK | CALCULATION FAILED; trade must be rejected.");
    else
-      PrintFormat("SYGNA RISK CHECK | fixed_lot=%.2f | stop_loss_estimate=%.2f USD | budget=%.2f USD | spread=%d points | result=%s",
-         lots,MathAbs(estimatedLoss),riskBudget,spreadPoints,
+      PrintFormat("SYGNA RISK CHECK | stop_loss_estimate=%.2f USD | budget=%.2f USD | spread=%d/%d points | margin=%.2f | result=%s",
+         MathAbs(estimatedLoss),riskBudget,spreadPoints,maxSpreadPoints,requiredMargin,
          riskWithinBudget?"WITHIN BUDGET":"REJECT");
+   PrintFormat("SYGNA PRE-FLIGHT | margin=%s volume=%s trade_mode=%s exposure=%s quote=%s open_BTC_positions=%d",
+      marginOK?"PASS":"FAIL",volumeOK?"PASS":"FAIL",tradeModeOK?"PASS":"FAIL",
+      exposureOK?"PASS":"BLOCK",quoteOK?"PASS":"FAIL",existingPositions);
    PrintFormat("SYGNA TRADE ELIGIBILITY | direction=%s | status=%s | live_orders=DISABLED",
       side,tradeEligible?"PASS":"BLOCKED");
    PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE ORDERS LOCKED",dl,dh,slz,sh);
