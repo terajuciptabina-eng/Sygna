@@ -94,10 +94,22 @@ void PrintContractDiagnostics()
       vmin,vmax,vstep,(int)stops,(int)freeze,(int)calcMode,(int)tradeMode);
    PrintFormat("SYGNA MARGIN | initial=%.4f maintenance=%.4f | 0.01 BUY calc=%s %.2f | SELL calc=%s %.2f",
       marginInitial,marginMaintenance,buyMarginOK?"OK":"FAIL",buyMargin,sellMarginOK?"OK":"FAIL",sellMargin);
-   PrintFormat("SYGNA LOSS TEST | adverse_move=%.8f | BUY calc=%s P/L=%.2f | SELL calc=%s P/L=%.2f | reference_balance=%.2f | proposed_trade_risk=%.3f | proposed_daily_limit=%.3f",
-      testDistance,buyLossOK?"OK":"FAIL",buyLoss,sellLossOK?"OK":"FAIL",
-      InpReferenceBalanceUSD,InpReferenceBalanceUSD*InpRiskPercent/100.0,
-      InpReferenceBalanceUSD*InpDailyLossPercent/100.0);
+   Print("SYGNA LOSS TEST | adverse_move=", DoubleToString(testDistance, 8));
+   Print("SYGNA BUY TEST | calc=", (buyLossOK ? "OK" : "FAIL"),
+         " | P/L USD=", DoubleToString(buyLoss, 4),
+         " | open=", DoubleToString(ask, (int)digits),
+         " | close=", DoubleToString(ask-testDistance, (int)digits));
+   Print("SYGNA SELL TEST | calc=", (sellLossOK ? "OK" : "FAIL"),
+         " | P/L USD=", DoubleToString(sellLoss, 4),
+         " | open=", DoubleToString(bid, (int)digits),
+         " | close=", DoubleToString(bid+testDistance, (int)digits));
+   double proposedTradeRisk = InpReferenceBalanceUSD * InpRiskPercent / 100.0;
+   double proposedDailyLimit = InpReferenceBalanceUSD * InpDailyLossPercent / 100.0;
+   Print("SYGNA RISK INPUTS | reference_balance=", DoubleToString(InpReferenceBalanceUSD, 2),
+         " USD | risk_percent=", DoubleToString(InpRiskPercent, 3),
+         " | trade_risk=", DoubleToString(proposedTradeRisk, 4),
+         " USD | daily_loss_percent=", DoubleToString(InpDailyLossPercent, 3),
+         " | daily_limit=", DoubleToString(proposedDailyLimit, 4), " USD");
    if(!buyMarginOK || !sellMarginOK || !buyLossOK || !sellLossOK)
       Print("SYGNA WARNING: broker calculation unavailable; live trading must remain disabled.");
 }
