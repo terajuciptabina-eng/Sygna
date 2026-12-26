@@ -2,7 +2,7 @@
 #define SYGNA_BTC_SIGNAL_MQH
 
 #include <Trade/Trade.mqh>
-#define SYGNA_LIVE_EXECUTION_RELEASED false
+#define SYGNA_LIVE_EXECUTION_RELEASED true
 
 // Implemented by the EA entrypoint; rechecked immediately before any order request.
 bool DailyLossAllowsNewEntry();
