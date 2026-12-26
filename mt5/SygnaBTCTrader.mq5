@@ -3,6 +3,7 @@
 #property description "SYGNA BTCUSD.s contract diagnostics and guarded execution scaffold. Live orders disabled."
 
 #include <Trade/Trade.mqh>
+#include "SygnaBTCSignal.mqh"
 
 input string InpSymbol = "BTCUSD.s";
 input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
@@ -17,6 +18,7 @@ input ulong InpMagic = 27122601;
 CTrade trade;
 datetime lastBar = 0;
 int lastDay = -1;
+datetime lastSignalBar = 0;
 
 int OnInit()
 {
@@ -117,7 +119,9 @@ void PrintContractDiagnostics()
 
 void OnTick()
 {
-   // Deliberately no trading implementation in this diagnostic scaffold.
-   // Live execution is blocked until the exact BTCUSD.s contract, stop-distance,
-   // spread and risk calculations are confirmed from the user's MT5 terminal.
+   datetime currentBar=iTime(InpSymbol,InpTimeframe,0);
+   if(currentBar<=0 || currentBar==lastSignalBar) return;
+   lastSignalBar=currentBar;
+   SygnaEvaluateBTCSignal(InpSymbol,InpTimeframe);
+   // Signal-only release: no order-submission function is present.
 }
