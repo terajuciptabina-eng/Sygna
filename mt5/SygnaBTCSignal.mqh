@@ -122,19 +122,21 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    long stopsLevel=SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL);
    long freezeLevel=SymbolInfoInteger(symbol,SYMBOL_TRADE_FREEZE_LEVEL);
    double minimumStopPoints=(double)MathMax(stopsLevel,freezeLevel);
-   double stopDistancePoints=0.0;
+   double stopDistancePoints=0.0,targetDistancePoints=0.0;
    bool stopSideOK=false,tpSideOK=false;
    if(side=="BUY" && pointSize>0.0)
    {
       stopDistancePoints=(liveBid-stop)/pointSize;
       stopSideOK=(stop>0.0 && stop<liveBid && stopDistancePoints>=minimumStopPoints);
-      tpSideOK=(t1>liveAsk);
+      targetDistancePoints=(t1-liveAsk)/pointSize;
+      tpSideOK=(t1>liveAsk && targetDistancePoints>=minimumStopPoints);
    }
    if(side=="SELL" && pointSize>0.0)
    {
       stopDistancePoints=(stop-liveAsk)/pointSize;
       stopSideOK=(stop>liveAsk && stopDistancePoints>=minimumStopPoints);
-      tpSideOK=(t1<liveBid);
+      targetDistancePoints=(liveBid-t1)/pointSize;
+      tpSideOK=(t1<liveBid && targetDistancePoints>=minimumStopPoints);
    }
    bool stopsOK=(side!="WAIT" && stopSideOK && tpSideOK);
    bool tradeEligible=(side!="WAIT" && spreadOK && riskWithinBudget &&
@@ -149,9 +151,9 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
       PrintFormat("SYGNA RISK CHECK | stop_loss_estimate=%.2f USD | budget=%.2f USD | spread=%d/%d points | margin=%.2f | result=%s",
          MathAbs(estimatedLoss),riskBudget,spreadPoints,maxSpreadPoints,requiredMargin,
          riskWithinBudget?"WITHIN BUDGET":"REJECT");
-   PrintFormat("SYGNA PRE-FLIGHT | margin=%s volume=%s trade_mode=%s exposure=%s quote=%s stops=%s stop_distance=%.1f min_stop_distance=%.1f open_BTC_positions=%d",
+   PrintFormat("SYGNA PRE-FLIGHT | margin=%s volume=%s trade_mode=%s exposure=%s quote=%s stops=%s SL_points=%.1f TP1_points=%.1f min_stop_points=%.1f open_BTC_positions=%d",
       marginOK?"PASS":"FAIL",volumeOK?"PASS":"FAIL",tradeModeOK?"PASS":"FAIL",
-      exposureOK?"PASS":"BLOCK",quoteOK?"PASS":"FAIL",stopsOK?"PASS":"FAIL",stopDistancePoints,minimumStopPoints,existingPositions);
+      exposureOK?"PASS":"BLOCK",quoteOK?"PASS":"FAIL",stopsOK?"PASS":"FAIL",stopDistancePoints,targetDistancePoints,minimumStopPoints,existingPositions);
    PrintFormat("SYGNA TRADE ELIGIBILITY | direction=%s | status=%s | live_orders=DISABLED",
       side,tradeEligible?"PASS":"BLOCKED");
    PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE ORDERS LOCKED",dl,dh,slz,sh);
