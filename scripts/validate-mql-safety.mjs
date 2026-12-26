@@ -104,8 +104,10 @@ assert.match(signal, /OrderCalcMargin\(type,symbol,lots,entry,margin\)/,
   "execution must recalculate margin at current quote");
 assert.match(signal, /SYGNA EXECUTION VERIFIED/,
   "execution must verify resulting position and broker-side protection");
-assert.match(ea, /InpEnableLiveTrading,\s*InpMagic/,
-  "EA must pass explicit runtime permission and magic to execution evaluator");
+assert.match(ea, /bool liveRequested = \(InpEnableLiveTrading && dailyOK\);/,
+  "EA must derive live request from explicit input and daily guard");
+assert.match(ea, /InpMaxSpreadPoints,\s*liveRequested,\s*InpMagic/,
+  "EA must pass live request and magic to execution evaluator");
 assert.doesNotMatch(bridge, /\b(?:OrderSend|OrderSendAsync|PositionOpen|Buy|Sell)\s*\(/,
   "data bridge must never submit orders");
 assert.doesNotMatch(ea, /input bool InpEnableLiveTrading = true/,
