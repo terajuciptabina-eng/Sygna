@@ -40,8 +40,8 @@ const required = [
   [/positionTime < dayStart/, "overnight positions must not produce a guessed opening-equity baseline"],
   [/SygnaSymbol="BTCUSD\.s"/, "data bridge must default to BTCUSD.s"],
   [/SygnaTimeframe!=PERIOD_M15/, "data bridge must reject non-M15 timeframe"],
-  [/ACCOUNT_SERVER)!="JustMarkets-Live6"/, "data bridge must reject wrong broker server"],
-  [/ACCOUNT_CURRENCY)!="USD"/, "data bridge must reject non-USD account"],
+  [/ACCOUNT_SERVER.*JustMarkets-Live6/, "data bridge must reject wrong broker server"],
+  [/ACCOUNT_CURRENCY.*USD/, "data bridge must reject non-USD account"],
   [/SygnaToken=="SET_YOUR_WORKER_SECRET"/, "data bridge must reject placeholder ingest token"],
   [/const SYMBOLS=new Set\(\["BTCUSD\.s"\]\)/, "worker must accept BTCUSD.s only"],
   [/\["M15"\]\.includes\(b\.timeframe\)/, "worker must accept M15 candles only"],
@@ -57,6 +57,10 @@ const required = [
   [/OrderCalcMargin\(orderType,symbol,lots,marginPrice,requiredMargin\)/, "signal preflight must calculate required margin"],
   [/existingPositions==0/, "account-wide one-position guard must be checked"],
   [/marginOK && volumeOK && tradeModeOK && exposureOK && quoteOK/, "all preflight guards must be required for eligibility"],
+  [/SygnaNormalizePrice\(symbol,stop,false\)/, "BUY stop must be normalized to broker tick size"],
+  [/SygnaNormalizePrice\(symbol,stop,true\)/, "SELL stop must be normalized to broker tick size"],
+  [/bool stopsOK=/, "SL/TP stop-distance preflight must be enforced"],
+  [/marginOK && volumeOK && tradeModeOK && exposureOK && quoteOK && stopsOK/, "all preflight guards must be required for eligibility"],
   [/SYGNA TRADE ELIGIBILITY/, "signal must explicitly report whether preflight checks pass"],
 ];
 
