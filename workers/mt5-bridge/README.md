@@ -1,6 +1,6 @@
-# SYGNA MT5 Gold Bridge
+# SYGNA MT5 BTC Bridge
 
-Receives closed XAUUSD candles from a MetaTrader 5 Expert Advisor and stores them in Cloudflare D1. It does not execute trades.
+Receives closed BTCUSD.s M15 candles from a MetaTrader 5 Expert Advisor and stores them in Cloudflare D1. It does not execute trades.
 
 ## Setup
 
@@ -21,4 +21,4 @@ The EA transmits only the last completed candle. The token is a secret: do not c
 - `POST /api/mt5/candles` — requires `x-sygna-token`.
 - `GET /api/market/xauusd?interval=15m&limit=300`
 
-Supported timeframe identifiers: M15, H1, H4, D1. The frontend translates 15m/1h/4h/1d.
+Only BTCUSD.s / M15 is accepted. Other symbols and timeframes are rejected.
