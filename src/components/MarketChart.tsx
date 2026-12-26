@@ -6,7 +6,8 @@ export default function MarketChart({ candles, signal, market, interval }: Props
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
-  const forecastRef = useRef<ISeriesApi<"Line"> | null>(null);\n  const priceLinesRef = useRef<ReturnType<ISeriesApi<"Candlestick">["createPriceLine"]>[]>([]);
+  const forecastRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const priceLinesRef = useRef<ReturnType<ISeriesApi<"Candlestick">["createPriceLine"]>[]>([]);
   useEffect(() => {
     if (!host.current) return;
     const chart = createChart(host.current, { width: host.current.clientWidth, height: 360,
@@ -24,7 +25,9 @@ export default function MarketChart({ candles, signal, market, interval }: Props
   useEffect(() => {
     if (!candleRef.current || !candles.length) return;
     const data: CandlestickData<Time>[] = candles.map(c => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close }));
-    candleRef.current.setData(data);\n    priceLinesRef.current.forEach(line => candleRef.current?.removePriceLine(line));\n    priceLinesRef.current = [];
+    candleRef.current.setData(data);
+    priceLinesRef.current.forEach(line => candleRef.current?.removePriceLine(line));
+    priceLinesRef.current = [];
     if (signal && signal.direction !== "WAIT" && forecastRef.current) {
       const last = candles[candles.length - 1], step = 900;
       const direction = signal.direction === "BUY" ? 1 : signal.direction === "SELL" ? -1 : 0;
