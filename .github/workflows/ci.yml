@@ -20,5 +20,6 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run typecheck
+      - run: npm run validate:mql
       - run: npm run test
       - run: npm run build
