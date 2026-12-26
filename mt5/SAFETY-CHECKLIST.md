@@ -20,12 +20,12 @@ Status date: 2026-12-27
 - [x] Volume min/max/step validation diagnostics.
 - [x] Broker spread measured in points.
 - [x] Configured provisional 500-point maximum spread threshold from observed M15 BTCUSD.s quote; [ ] forward-test calibration remains pending.
-- [ ] Enforced stop-loss risk check against the proposed trade cap in the execution preflight.
+- [x] Signal preflight calculates exact 0.01-lot stop-loss estimate with OrderCalcProfit and blocks above the provisional 0.25% / USD 0.45 cap; execution-time recheck remains future work.
 - [x] Persistent daily start-of-day equity baseline, broker-server-day rollover and persisted equity-loss lock (feature branch; terminal testing pending).\n- [x] Fail closed if persisted baseline/cash-flow state is incomplete or a position carried into the broker day prevents exact opening-equity reconstruction.
 - [x] Daily baseline and triggered lock persisted in MT5 terminal Global Variables, keyed by account + broker-server hash + server date; restart/reconnect/day-rollover test still pending.
-- [ ] One-position account-wide BTCUSD.s guard.
+- [x] Signal preflight counts all account BTCUSD.s positions and blocks eligibility when any position is open; execution-time recheck remains mandatory.
 - [x] Closed signal-bar timestamp persisted before signal evaluation; order-attempt idempotency remains a separate future execution gate.
-- [ ] Stop/TP tick normalization and broker stop/freeze distance validation.
+- [x] Signal preflight normalizes SL/TP1-TP3 to tick size and checks SL and TP1 against broker stops/freeze levels; execution-time validation remains mandatory.
 - [ ] Margin reserve threshold and post-request execution reconciliation.
 - [ ] Order lifecycle and partial-fill/requote/error handling.
 
