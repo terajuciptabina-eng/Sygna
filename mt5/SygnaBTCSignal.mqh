@@ -63,7 +63,7 @@ void SygnaExecuteMarketOrder(const string symbol,const string side,const double 
    { Print("SYGNA EXECUTION | attempt already recorded for this signal candle; no retry."); return; }
    MqlTick q;
    if(!SymbolInfoTick(symbol,q) || q.bid<=0 || q.ask<q.bid || q.time_msc<=0 ||
-      (long long)TimeCurrent()*1000-q.time_msc>5000)
+      (long)TimeCurrent()*1000-q.time_msc>5000)
    { Print("SYGNA EXECUTION | quote invalid or older than 5 seconds; reject."); return; }
    double point=SymbolInfoDouble(symbol,SYMBOL_POINT),tick=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
    double vmin=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MIN),vmax=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MAX),step=SymbolInfoDouble(symbol,SYMBOL_VOLUME_STEP);
