@@ -15,6 +15,111 @@ input ulong InpMagic = 27122601;
 
 int lastDayOfYear = -1;
 datetime lastSignalBar = 0;
+double g_dayStartEquity = 0.0;
+bool g_dailyBaselineReady = false;
+bool g_dailyLossLocked = false;
+
+string DailyEquityKey()
+{
+   MqlDateTime dt;
+   TimeToStruct(TimeCurrent(), dt);
+   return StringFormat("SYGNA_D_%I64d_%04d%02d%02d",
+      AccountInfoInteger(ACCOUNT_LOGIN), dt.year, dt.mon, dt.day);
+}
+
+bool BuildDailyStartEquity(double &baseline)
+{
+   datetime now = TimeCurrent();
+   MqlDateTime dt;
+   TimeToStruct(now, dt);
+   dt.hour = 0; dt.min = 0; dt.sec = 0;
+   datetime dayStart = StructToTime(dt);
+   if(!HistorySelect(dayStart, now))
+   {
+      Print("SYGNA DAILY LOCK | cannot select today's account history; fail closed.");
+      return false;
+   }
+
+   double dealsNet = 0.0;
+   int total = HistoryDealsTotal();
+   for(int i=0; i<total; i++)
+   {
+      ulong ticket = HistoryDealGetTicket(i);
+      if(ticket == 0) return false;
+      dealsNet += HistoryDealGetDouble(ticket, DEAL_PROFIT);
+      dealsNet += HistoryDealGetDouble(ticket, DEAL_COMMISSION);
+      dealsNet += HistoryDealGetDouble(ticket, DEAL_SWAP);
+      dealsNet += HistoryDealGetDouble(ticket, DEAL_FEE);
+   }
+
+   double floatingNet = 0.0;
+   for(int p=0; p<PositionsTotal(); p++)
+   {
+      ulong ticket = PositionGetTicket(p);
+      if(ticket == 0) return false;
+      floatingNet += PositionGetDouble(POSITION_PROFIT);
+      floatingNet += PositionGetDouble(POSITION_SWAP);
+   }
+
+   // Reconstruct start-of-day equity from current equity less today's
+   // realized deal results and current floating P/L across the account.
+   baseline = AccountInfoDouble(ACCOUNT_EQUITY) - dealsNet - floatingNet;
+   return (baseline > 0.0 && MathIsValidNumber(baseline));
+}
+
+bool EnsureDailyBaseline()
+{
+   string key = DailyEquityKey();
+   if(GlobalVariableCheck(key))
+   {
+      g_dayStartEquity = GlobalVariableGet(key);
+      g_dailyBaselineReady = (g_dayStartEquity > 0.0 && MathIsValidNumber(g_dayStartEquity));
+      if(!g_dailyBaselineReady)
+         Print("SYGNA DAILY LOCK | persisted baseline invalid; fail closed.");
+      return g_dailyBaselineReady;
+   }
+
+   double reconstructed = 0.0;
+   if(!BuildDailyStartEquity(reconstructed))
+   {
+      Print("SYGNA DAILY LOCK | baseline reconstruction failed; fail closed.");
+      return false;
+   }
+   if(GlobalVariableSet(key, reconstructed) == 0)
+   {
+      Print("SYGNA DAILY LOCK | cannot persist baseline; fail closed.");
+      return false;
+   }
+   GlobalVariablesFlush();
+   g_dayStartEquity = reconstructed;
+   g_dailyBaselineReady = true;
+   PrintFormat("SYGNA DAILY LOCK | persisted start-of-day equity baseline=%.2f %s",
+      g_dayStartEquity, AccountInfoString(ACCOUNT_CURRENCY));
+   return true;
+}
+
+bool DailyLossAllowsNewEntry()
+{
+   if(!g_dailyBaselineReady && !EnsureDailyBaseline())
+      return false;
+
+   double equity = AccountInfoDouble(ACCOUNT_EQUITY);
+   double loss = MathMax(0.0, g_dayStartEquity - equity);
+   double limit = g_dayStartEquity * InpDailyLossPercent / 100.0;
+   if(InpDailyLossPercent <= 0.0 || !MathIsValidNumber(equity) || limit <= 0.0)
+   {
+      Print("SYGNA DAILY LOCK | invalid daily loss configuration/equity; fail closed.");
+      g_dailyLossLocked = true;
+      return false;
+   }
+   if(loss >= limit)
+      g_dailyLossLocked = true;
+
+   PrintFormat("SYGNA DAILY EQUITY GUARD | baseline=%.2f equity=%.2f loss=%.2f limit=%.2f (%.3f%%) | %s",
+      g_dayStartEquity, equity, loss, limit, InpDailyLossPercent,
+      g_dailyLossLocked ? "LOCKED - NO NEW ENTRY" : "PASS");
+   return !g_dailyLossLocked;
+}
 
 int OnInit()
 {
@@ -33,6 +138,14 @@ int OnInit()
       Print("SYGNA cannot select ", InpSymbol, " error=", GetLastError());
       return INIT_FAILED;
    }
+
+   if(InpDailyLossPercent <= 0.0)
+   {
+      Print("SYGNA BLOCKED: InpDailyLossPercent must be greater than zero.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+   if(!EnsureDailyBaseline())
+      return INIT_FAILED;
 
    EventSetTimer(30);
    PrintContractDiagnostics();
@@ -104,7 +217,7 @@ void PrintContractDiagnostics()
       adverse,buyLossOK?"OK":"FAIL",buyLoss,sellLossOK?"OK":"FAIL",sellLoss);
 
    double base=(InpReferenceBalanceUSD>0.0?InpReferenceBalanceUSD:AccountInfoDouble(ACCOUNT_BALANCE));
-   PrintFormat("SYGNA PROVISIONAL RISK | reference=%.2f USD | trade_cap=%.4f USD | daily_cap=%.4f USD | daily enforcement=NOT IMPLEMENTED",
+   PrintFormat("SYGNA PROVISIONAL RISK | reference=%.2f USD | trade_cap=%.4f USD | daily_cap=%.4f USD | daily enforcement=ACTIVE",
       base,base*InpRiskPercent/100.0,base*InpDailyLossPercent/100.0);
    bool volumeOK=(vstep>0.0 && InpLots>=vmin && InpLots<=vmax &&
       MathAbs((InpLots-vmin)/vstep-MathRound((InpLots-vmin)/vstep))<0.000001);
@@ -121,8 +234,14 @@ void OnTick()
    if(closedSignalBar<=0 || closedSignalBar==lastSignalBar)
       return;
 
-   // In-memory signal throttle only. Persistent duplicate-entry protection
-   // and daily equity-loss enforcement are not yet implemented.
+   // Daily equity guard is account-wide and persistent across EA/terminal restarts.
+   if(!DailyLossAllowsNewEntry())
+   {
+      lastSignalBar=closedSignalBar;
+      return;
+   }
+
+   // Duplicate-bar protection is still in-memory only at this stage.
    lastSignalBar=closedSignalBar;
    double base=(InpReferenceBalanceUSD>0.0?InpReferenceBalanceUSD:AccountInfoDouble(ACCOUNT_BALANCE));
    SygnaEvaluateBTCSignal(InpSymbol,InpTimeframe,InpLots,InpRiskPercent,base,InpMaxSpreadPoints);
