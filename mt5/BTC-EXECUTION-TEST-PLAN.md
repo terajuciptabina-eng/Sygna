@@ -38,7 +38,7 @@
 
 - Count all open positions for `BTCUSD.s` on the account, not just positions with the EA magic number, unless an explicitly approved netting/hedging policy says otherwise.
 - Reject when one or more BTCUSD.s positions already exist.
-- Persist the last attempted signal-bar timestamp and result before any order request. Do not retry an ambiguous request on the same bar.
+- Persist the last processed closed signal-bar timestamp before signal evaluation. A later execution candidate must persist its entry-attempt state and broker result before any retry decision; do not retry an ambiguous order request on the same bar.
 - Use the closed signal candle timestamp, not the current forming candle.
 - Verify restart, terminal reconnect and EA reattach cannot permit a second entry on the same candle.
 
@@ -97,7 +97,7 @@ The live switch remains false in source. No live activation is part of this bran
 | Broker contract check | Pending | Requires current target terminal output |
 | Daily loss lock | Implemented in feature branch; not yet compiled/terminal-tested | Persistent MT5 Global Variable baseline + lock flag, account/server/date-scoped keys, daily rollover; history-based opening-equity reconstruction; fail-closed if reconstruction/persistence fails |
 | Single-position guard | Not implemented | Must be code-reviewed with netting/hedging account mode |
-| Duplicate-bar persistence | Partial signal-bar in-memory gate only | Restart persistence not implemented |
+| Duplicate-bar persistence | Implemented in diagnostic signal evaluation | Closed-bar timestamp is persisted to an MT5 terminal Global Variable before signal evaluation; restart test pending |
 | SL/TP/margin/spread preflight | Partial diagnostics only | No order execution path |
 | Historical backtest | Not run | Requires broker BTCUSD.s history and MT5 Strategy Tester |
 | Forward test | Not run | Requires MT5 terminal session |
