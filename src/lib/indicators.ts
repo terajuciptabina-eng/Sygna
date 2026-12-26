@@ -12,6 +12,7 @@ export function rsi(values: number[], period = 14): number {
   for (let i = values.length - period; i < values.length; i++) {
     const d = values[i] - values[i - 1]; if (d > 0) gains += d; else losses -= d;
   }
+  if (gains === 0 && losses === 0) return 50;
   if (losses === 0) return 100;
   const rs = gains / losses; return 100 - 100 / (1 + rs);
 }
@@ -40,8 +41,10 @@ function deriveZones(candles: Candle[], volatility: number) {
 }
 export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   if (candles.length < 55) return null;
+  if (candles.some(c => ![c.time, c.open, c.high, c.low, c.close].every(Number.isFinite) || c.open <= 0 || c.close <= 0 || c.high < Math.max(c.open, c.close, c.low) || c.low > Math.min(c.open, c.close, c.high))) return null;
   const closes = candles.map(c => c.close), fast = ema(closes, 20), slow = ema(closes, 50);
-  const last = candles[candles.length - 1], volatility = atr(candles) || last.close * 0.005;
+  const last = candles[candles.length - 1], volatility = atr(candles);
+  if (!Number.isFinite(volatility) || volatility <= 0) return null;
   const momentum = rsi(closes), bullish = fast[fast.length - 1] > slow[slow.length - 1] && last.close > fast[fast.length - 1];
   const bearish = fast[fast.length - 1] < slow[slow.length - 1] && last.close < fast[fast.length - 1];
   const direction = bullish && momentum < 72 ? "BUY" : bearish && momentum > 28 ? "SELL" : "WAIT";
