@@ -3,6 +3,9 @@
 Status date: 2026-12-27
 
 ## Scope lock
+- [x] Runtime rejects any server other than JustMarkets-Live6.
+- [x] Runtime rejects non-USD account currency.
+- [x] Risk reference is fixed at USD 180 (risk calculations remain broker-currency based).
 - [x] Symbol fixed to BTCUSD.s in the BTC execution EA.
 - [x] Timeframe fixed to M15.
 - [x] Volume fixed to 0.01; different input is rejected at initialization.
