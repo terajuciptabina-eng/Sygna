@@ -23,7 +23,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [demoMode, setDemoMode] = useState(false);\n  const [demoMode, setDemoMode] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
   const [interval, setInterval] = useState("15m");
   const signal = useMemo(() => buildSignal(market, candles), [market, candles]);
   const price = candles[candles.length - 1]?.close;
