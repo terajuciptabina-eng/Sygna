@@ -3,8 +3,8 @@ const BINANCE = "https://api.binance.com/api/v3";
 export async function fetchBtcCandles(interval = "15m", limit = 300): Promise<Candle[]> {
   const response = await fetch(`${BINANCE}/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`);
   if (!response.ok) throw new Error(`Binance returned HTTP ${response.status}`);
-  const rows: unknown[][] = await response.json();
-  return rows.map(r => ({ time: Math.floor(Number(r[0]) / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] }));
+  const rows = await response.json() as unknown[];
+  return rows.map(row => { const r = row as (string | number)[]; return { time: Math.floor(Number(r[0]) / 1000), open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4]), volume: Number(r[5]) }; });
 }
 export async function fetchGoldCandles(interval = "15m", base = import.meta.env.VITE_MARKET_API_BASE || ""): Promise<Candle[]> {
   if (!base) throw new Error("MT5 Gold bridge is not configured");
