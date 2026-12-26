@@ -1,5 +1,5 @@
 #property strict
-#property version   "0.10"
+#property version   "0.100"
 #property description "SYGNA BTCUSD.s contract diagnostics and guarded execution scaffold. Live orders disabled."
 
 #include <Trade/Trade.mqh>
@@ -86,7 +86,7 @@ void PrintContractDiagnostics()
       (int)AccountInfoInteger(ACCOUNT_LEVERAGE), AccountInfoDouble(ACCOUNT_BALANCE),
       AccountInfoString(ACCOUNT_CURRENCY));
    PrintFormat("SYGNA SYMBOL | bid=%.*f ask=%.*f spread_points=%d digits=%d contract=%.8f tick_size=%.8f tick_value=%.8f",
-      (int)digits,bid,(int)digits,ask,(int)digits,ask-bid,(int)digits,contract,tickSize,tickValue);
+      (int)digits,bid,(int)digits,ask,spreadPoints,(int)digits,contract,tickSize,tickValue);
    PrintFormat("SYGNA VOLUME | min=%.4f max=%.4f step=%.4f | stops_level=%d freeze_level=%d calc_mode=%d trade_mode=%d",
       vmin,vmax,vstep,(int)stops,(int)freeze,(int)calcMode,(int)tradeMode);
    PrintFormat("SYGNA MARGIN | initial=%.4f maintenance=%.4f | 0.01 BUY calc=%s %.2f | SELL calc=%s %.2f",
