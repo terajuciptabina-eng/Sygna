@@ -51,7 +51,7 @@ jobs:
           if(!sub.subdomain) throw new Error('Cloudflare Workers subdomain is not configured.');
           const workerUrl=`https://sygna-mt5-bridge.${sub.subdomain}.workers.dev`;
           const fs=await import('node:fs');
-          fs.appendFileSync(process.env.GITHUB_ENV,`VITE_MARKET_API_BASE=${workerUrl}\\n`);
+          fs.appendFileSync(process.env.GITHUB_ENV,'VITE_MARKET_API_BASE='+workerUrl+'\n');
           const project=await api(`/accounts/${account}/pages/projects/sygna`);
           const cfg=project.deployment_configs||{};
           for(const envName of ['production','preview']) {
