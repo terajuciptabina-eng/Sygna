@@ -6,13 +6,24 @@ import { buildSignal } from "./lib/indicators";
 import { fetchMarketCandles, marketLabel } from "./lib/market";
 import type { Candle, FeedState, Market } from "./types";
 
-function makeDemoCandles(market: Market): Candle[] {\n  const base = market === "BTCUSD" ? 49377 : 3632;\n  const step = market === "BTCUSD" ? 5.2 : 0.22;\n  return Array.from({ length: 120 }, (_, i) => {\n    const close = base - step * 80 + step * i + Math.sin(i * 0.7) * step * 2;\n    const open = close - step * 0.35;\n    return { time: Math.floor(Date.now() / 1000) - (119 - i) * 900, open, high: Math.max(open, close) + step * 1.8, low: Math.min(open, close) - step * 1.8, close, volume: 100 + i };\n  });\n}\n\nexport default function App() {
+function makeDemoCandles(market: Market): Candle[] {
+  const base = market === "BTCUSD" ? 49377 : 3632;
+  const step = market === "BTCUSD" ? 5.2 : 0.22;
+  return Array.from({ length: 120 }, (_, i) => {
+    const close = base - step * 80 + step * i + Math.sin(i * 0.7) * step * 2;
+    const open = close - step * 0.35;
+    return { time: Math.floor(Date.now() / 1000) - (119 - i) * 900, open, high: Math.max(open, close) + step * 1.8, low: Math.min(open, close) - step * 1.8, close, volume: 100 + i };
+  });
+}
+
+export default function App() {
   const [market, setMarket] = useState<Market>("BTCUSD");
   const [candles, setCandles] = useState<Candle[]>([]);
   const [feed, setFeed] = useState<FeedState>("connecting");
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);\n  const [demoMode, setDemoMode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);\n  const [demoMode, setDemoMode] = useState(false);
   const [interval, setInterval] = useState("15m");
   const signal = useMemo(() => buildSignal(market, candles), [market, candles]);
   const price = candles[candles.length - 1]?.close;
@@ -29,9 +40,33 @@ function makeDemoCandles(market: Market): Candle[] {\n  const base = market === 
   }, [market, interval]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
+    if (demoMode) return;
     const timer = window.setInterval(() => { void load(); }, 15000);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, demoMode]);
+  useEffect(() => {
+    if (!demoMode) return;
+    const timer = window.setInterval(() => {
+      setCandles(current => {
+        if (!current.length) return current;
+        const next = [...current];
+        const last = next[next.length - 1];
+        const tick = (market === "BTCUSD" ? 2.4 : 0.11) * (Math.random() - 0.48);
+        const close = Math.max(0.01, last.close + tick);
+        next[next.length - 1] = { ...last, high: Math.max(last.high, close), low: Math.min(last.low, close), close };
+        return next;
+      });
+      setUpdated(Date.now());
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [demoMode, market]);
+  function startDemo() {
+    setCandles(makeDemoCandles(market));
+    setUpdated(Date.now());
+    setFeed("demo");
+    setDemoMode(true);
+    setError("");
+  }
   const format = (n?: number) => n == null ? "—" : market === "BTCUSD" ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : n.toFixed(3);
   const feedText = feed === "live" ? "LIVE MT5" : feed === "demo" ? "DEMO DATA" : feed === "connecting" ? "CONNECTING" : feed === "delayed" ? "DELAYED" : "OFFLINE";
   const directionClass = signal?.direction === "BUY" ? "positive" : signal?.direction === "SELL" ? "negative" : "neutral";
