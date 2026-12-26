@@ -14,8 +14,8 @@ The first release uses deterministic, inspectable technical rules rather than a 
 
 ## Known limitations
 
-- Current signal logic analyses the selected timeframe only; multi-timeframe confirmation is a future improvement.
-- No order-book, funding-rate, spread, session or macro-event filters yet.
+- Signal evaluation is locked to the closed BTCUSD.s M15 candle. Multi-timeframe confirmation is intentionally excluded from this scope.
+- No order-book, funding-rate, session or macro-event filters yet. A provisional 500-point spread ceiling is configured from the observed broker spread; it requires forward-test calibration.
 - Only BTCUSD.s M15 is in scope; Gold is excluded.
 - Forecast chart line is an illustrative path to the first target, not a fitted forecast distribution.
 - No historical signal ledger or verified backtest performance is claimed.
