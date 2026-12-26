@@ -13,6 +13,7 @@ double SygnaRSI(const double &v[],int n,int p)
    if(n<=p) return 50.0;
    double g=0.0,l=0.0;
    for(int i=n-p;i<n;i++){double d=v[i]-v[i-1];if(d>0)g+=d;else l-=d;}
+   if(g==0.0 && l==0.0)return 50.0;
    if(l==0.0)return 100.0;
    double rs=g/l;return 100.0-100.0/(1.0+rs);
 }
