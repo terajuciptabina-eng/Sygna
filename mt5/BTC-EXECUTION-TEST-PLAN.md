@@ -29,8 +29,8 @@
 
 - Daily baseline must be a persisted start-of-day equity snapshot, keyed by account login, broker-server hash and broker-server date. Current implementation uses account login + server hash + server date; MT5 terminal Global Variables are local to that terminal.
 - Daily loss is measured from the baseline equity, not from current balance alone:
-  `loss = max(0, day_start_equity - current_equity)`.
-- Lock new entries when loss reaches the configured daily limit. Also lock if baseline state is missing, stale, corrupt or cannot be persisted. Current implementation reconstructs the broker-server day's opening equity from current equity, today's deal P/L/commission/swap/fees and current floating P/L, then persists it as an MT5 terminal Global Variable.
+  `adjusted_equity = current_equity - today's_external_cash_flow_net`\n  `loss = max(0, day_start_equity - adjusted_equity)`. External balance, credit, bonus and correction movements must not be treated as trading losses.
+- Lock new entries when loss reaches the configured daily limit. Also lock if baseline state is missing, stale, corrupt or cannot be persisted. Current feature-branch implementation reconstructs the broker-server day's opening equity from current equity, trading/account P&L, external cash movements and current floating P/L. It persists both the baseline and external cash-flow adjustment under versioned MT5 terminal Global Variables. The daily guard compares cash-flow-adjusted equity, so a withdrawal/deposit alone does not trip the loss threshold.
 - A restart, chart reattach or terminal reconnect must not reset the day's loss baseline or clear a triggered daily lock. A new server date must create a fresh baseline.
 - Closing/open-position P/L, commission and swap impact on equity must be reflected in the daily loss check.
 - A daily lock may block new entries; it must not automatically close an existing position unless a separately reviewed emergency-close policy is implemented.
