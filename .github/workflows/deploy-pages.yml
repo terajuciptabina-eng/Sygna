@@ -92,3 +92,16 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=sygna --branch=main
+
+      - name: Smoke test production endpoints
+        run: |
+          set -euo pipefail
+          for url in https://sygna.pages.dev https://sygna.hellogomogie.com; do
+            echo "Checking $url"
+            curl --fail --silent --show-error --location --max-time 30 "$url" -o /tmp/sygna.html
+            grep -qi '<html' /tmp/sygna.html
+          done
+          curl --fail --silent --show-error --max-time 20 https://sygna-mt5-bridge.terajucitabina.workers.dev/health | tee /tmp/sygna-health.json
+          node -e "const x=require('/tmp/sygna-health.json'); if(x.status!=='ok') process.exit(1)"
+          curl --fail --silent --show-error --max-time 20 'https://sygna-mt5-bridge.terajucitabina.workers.dev/api/market/candles?symbol=BTCUSD.s&interval=15m&limit=2' | tee /tmp/sygna-candles.json
+          node -e "const x=require('/tmp/sygna-candles.json'); if(!Array.isArray(x.candles)) process.exit(1); console.log('BTCUSD.s candles returned:',x.candles.length,'stale:',x.stale)"
