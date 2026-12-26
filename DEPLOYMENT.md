@@ -9,4 +9,4 @@
    - `/api/market/candles?symbol=BTCUSD.s&interval=15m&limit=300`
 
 
-Dashboard and bridge are locked to BTCUSD.s M15. The bridge transmits closed candles only; it does not execute orders. Signal logic is an unvalidated rule-based baseline. Live Auto Trade is not enabled.
+Dashboard and bridge are locked to BTCUSD.s M15. The bridge transmits closed candles only; it does not execute orders. The Worker rejects all other symbols and timeframes. Signal logic is an unvalidated rule-based baseline. Live Auto Trade is not enabled.
