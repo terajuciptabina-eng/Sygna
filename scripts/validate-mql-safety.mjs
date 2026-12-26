@@ -23,6 +23,8 @@ const required = [
   [/DEAL_TYPE_BALANCE/, "balance movements must be excluded from trading loss"],
   [/DEAL_TYPE_CREDIT/, "credit movements must be excluded from trading loss"],
   [/DailyCashFlowKey\(key\)/, "daily cash-flow adjustment must be persisted"],
+  [/RefreshDailyCashFlow\(refreshedCashFlow\)/, "cash flows must refresh during the broker day"],
+  [/cannot persist refreshed cash-flow adjustment/, "refreshed cash flow must persist before gate passes"],
   [/adjustedEquity = equity - g_dayCashFlowNet/, "daily loss must be cash-flow adjusted"],
   [/SYGNA_D_V2_/, "new baseline key version must avoid stale legacy lock/baseline"],
   [/if\(!DailyLossAllowsNewEntry\(\)\)/, "daily guard must gate signal evaluation"],
