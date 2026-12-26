@@ -80,10 +80,31 @@ for (const [pattern, message] of required) {
   assert.match(source, pattern, message);
 }
 
-assert.doesNotMatch(
-  ea + "\n" + signal + "\n" + bridge,
-  /\b(?:OrderSend|OrderSendAsync|PositionOpen|Buy|Sell)\s*\(/,
-  "diagnostic EA, signal module and data bridge must not submit orders",
-);
-assert.doesNotMatch(ea, /input bool InpEnableLiveTrading = true/, "live trading must not be enabled");
+// The order API is intentionally present only in the execution module. It is
+// unreachable until BOTH independent release gates are enabled in a separately
+// reviewed change. The market-data bridge must never contain order APIs.
+assert.match(signal, /#define SYGNA_LIVE_EXECUTION_RELEASED false/,
+  "compile-time live execution lock must remain false");
+assert.match(ea, /input bool InpEnableLiveTrading = false/,
+  "runtime live execution request must remain false");
+assert.match(signal, /if\(!SYGNA_LIVE_EXECUTION_RELEASED\)/,
+  "execution function must enforce the compile-time lock");
+assert.match(signal, /if\(!liveRequested\)/,
+  "execution function must enforce runtime permission");
+assert.match(signal, /trade\.Buy\(/, "BUY execution path missing");
+assert.match(signal, /trade\.Sell\(/, "SELL execution path missing");
+assert.match(signal, /SygnaSaveAttempt\(symbol,bar\)/,
+  "execution attempt must persist before sending");
+assert.match(signal, /OrderCalcProfit\(type,symbol,lots,entry,sl,loss\)/,
+  "execution must recalculate exact stop-loss risk at current quote");
+assert.match(signal, /OrderCalcMargin\(type,symbol,lots,entry,margin\)/,
+  "execution must recalculate margin at current quote");
+assert.match(signal, /SYGNA EXECUTION VERIFIED/,
+  "execution must verify resulting position and broker-side protection");
+assert.match(ea, /InpEnableLiveTrading,InpMagic/,
+  "EA must pass explicit runtime permission and magic to execution evaluator");
+assert.doesNotMatch(bridge, /\b(?:OrderSend|OrderSendAsync|PositionOpen|Buy|Sell)\s*\(/,
+  "data bridge must never submit orders");
+assert.doesNotMatch(ea, /input bool InpEnableLiveTrading = true/,
+  "live trading must not be enabled");
 console.log("SYGNA MQL safety invariants: PASS (static source checks only; not an MQL5 compile).");
