@@ -24,13 +24,13 @@ export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   if (candles.length < 55) return null;
   const closes = candles.map(c => c.close), fast = ema(closes, 20), slow = ema(closes, 50);
   const last = candles[candles.length - 1], volatility = atr(candles) || last.close * 0.005;
-  const momentum = rsi(closes), bullish = fast[fast.length - 1] > slow[slow.length - 1] && last.close > fast.at(-1)!;
-  const bearish = fast.at(-1)! < slow.at(-1)! && last.close < fast.at(-1)!;
+  const momentum = rsi(closes), bullish = fast[fast.length - 1] > slow[slow.length - 1] && last.close > fast[fast.length - 1];
+  const bearish = fast[fast.length - 1] < slow[slow.length - 1] && last.close < fast[fast.length - 1];
   const direction = bullish && momentum < 72 ? "BUY" : bearish && momentum > 28 ? "SELL" : "WAIT";
   const entryLow = last.close - volatility * 0.18, entryHigh = last.close + volatility * 0.18;
   const stopLoss = direction === "BUY" ? last.close - volatility * 1.35 : last.close + volatility * 1.35;
   const sign = direction === "BUY" ? 1 : direction === "SELL" ? -1 : 0;
-  const score = Math.max(0, Math.min(95, Math.round(50 + Math.abs(fast.at(-1)! - slow.at(-1)!) / Math.max(volatility, 1e-9) * 12 + (direction === "BUY" ? momentum - 50 : 50 - momentum) * 0.35)));
+  const score = Math.max(0, Math.min(95, Math.round(50 + Math.abs(fast[fast.length - 1] - slow[slow.length - 1]) / Math.max(volatility, 1e-9) * 12 + (direction === "BUY" ? momentum - 50 : 50 - momentum) * 0.35)));
   const rationale = [
     bullish ? "EMA 20 is above EMA 50" : bearish ? "EMA 20 is below EMA 50" : "EMA trend is mixed",
     `RSI(14) is ${momentum.toFixed(1)}`,
