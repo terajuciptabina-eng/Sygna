@@ -19,6 +19,7 @@ bool PostPayload(string body,string label){
  Print("SYGNA HTTP=",status," MT5 error=",GetLastError()," response=",CharArrayToString(result));return false;
 }
 int OnInit(){
+ if(AccountInfoString(ACCOUNT_SERVER)!="JustMarkets-Live6"||AccountInfoString(ACCOUNT_CURRENCY)!="USD"){Print("SYGNA bridge blocked: requires JustMarkets-Live6 USD account.");return INIT_FAILED;}
  string s=ActiveSymbol();
  if(s!="BTCUSD.s"||SygnaTimeframe!=PERIOD_M15||Tf()!="M15"){Print("SYGNA unsupported symbol/timeframe: ",s," ",Tf());return INIT_PARAMETERS_INCORRECT;}
  if(SygnaToken==""||SygnaToken=="SET_YOUR_WORKER_SECRET"){Print("SYGNA bridge blocked: configure the Worker ingest token in EA inputs.");return INIT_PARAMETERS_INCORRECT;}
