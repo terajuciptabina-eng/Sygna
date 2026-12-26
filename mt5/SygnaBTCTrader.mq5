@@ -7,7 +7,7 @@
 input string InpSymbol = "BTCUSD.s";
 input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
 input double InpLots = 0.01;
-input double InpReferenceBalanceUSD = 150.0;
+input double InpReferenceBalanceUSD = 0.0; // 0 = use current MT5 account balance
 input double InpRiskPercent = 0.25;
 input double InpDailyLossPercent = 1.0;
 input int InpMaxSpreadPoints = 0; // 0 = report only; set after observing broker spread
@@ -103,9 +103,10 @@ void PrintContractDiagnostics()
          " | P/L USD=", DoubleToString(sellLoss, 4),
          " | open=", DoubleToString(bid, (int)digits),
          " | close=", DoubleToString(bid+testDistance, (int)digits));
-   double proposedTradeRisk = InpReferenceBalanceUSD * InpRiskPercent / 100.0;
-   double proposedDailyLimit = InpReferenceBalanceUSD * InpDailyLossPercent / 100.0;
-   Print("SYGNA RISK INPUTS | reference_balance=", DoubleToString(InpReferenceBalanceUSD, 2),
+   double riskBaseBalance = (InpReferenceBalanceUSD > 0.0 ? InpReferenceBalanceUSD : AccountInfoDouble(ACCOUNT_BALANCE));
+   double proposedTradeRisk = riskBaseBalance * InpRiskPercent / 100.0;
+   double proposedDailyLimit = riskBaseBalance * InpDailyLossPercent / 100.0;
+   Print("SYGNA RISK INPUTS | reference_balance=", DoubleToString(riskBaseBalance, 2),
          " USD | risk_percent=", DoubleToString(InpRiskPercent, 3),
          " | trade_risk=", DoubleToString(proposedTradeRisk, 4),
          " USD | daily_loss_percent=", DoubleToString(InpDailyLossPercent, 3),
