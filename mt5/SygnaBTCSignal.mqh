@@ -110,7 +110,14 @@ void SygnaExecuteMarketOrder(const string symbol,const string side,const double 
    if(!SygnaSaveAttempt(symbol,bar))
    { Print("SYGNA EXECUTION | cannot persist idempotency marker; reject."); return; }
    CTrade trade;
-   trade.SetExpertMagicNumber(magic); trade.SetTypeFillingBySymbol(symbol); trade.SetAsyncMode(false);
+   trade.SetExpertMagicNumber(magic);
+   // Do not send if the broker's symbol filling policy cannot be selected.
+   if(!trade.SetTypeFillingBySymbol(symbol))
+   {
+      PrintFormat("SYGNA EXECUTION | cannot set broker filling policy for %s; reject before order request.",symbol);
+      return;
+   }
+   trade.SetAsyncMode(false);
    bool sent=(side=="BUY"?trade.Buy(lots,symbol,0.0,sl,tp,"SYGNA BTC M15"):
                            trade.Sell(lots,symbol,0.0,sl,tp,"SYGNA BTC M15"));
    uint rc=trade.ResultRetcode();
@@ -119,18 +126,34 @@ void SygnaExecuteMarketOrder(const string symbol,const string side,const double 
    if(!sent || rc!=TRADE_RETCODE_DONE || MathAbs(trade.ResultVolume()-lots)>0.0000001)
    { Print("SYGNA EXECUTION ALERT | fill not fully confirmed; no retry. Reconcile broker history and positions manually."); return; }
    bool verified=false;
+   ulong verifiedTicket=0;
    for(int i=0;i<PositionsTotal();i++)
    {
       ulong ticket=PositionGetTicket(i); if(ticket==0) continue;
       if(PositionGetString(POSITION_SYMBOL)==symbol && (ulong)PositionGetInteger(POSITION_MAGIC)==magic)
       {
+         verifiedTicket=ticket;
          verified=(MathAbs(PositionGetDouble(POSITION_SL)-sl)<=tick*0.51 &&
                    MathAbs(PositionGetDouble(POSITION_TP)-tp)<=tick*0.51);
          break;
       }
    }
-   if(!verified) Print("SYGNA CRITICAL ALERT | position/SL/TP verification failed; no retry; immediate manual reconciliation required.");
-   else Print("SYGNA EXECUTION VERIFIED | broker position and protective SL/TP confirmed.");
+   if(verified)
+      Print("SYGNA EXECUTION VERIFIED | broker position and protective SL/TP confirmed.");
+   else if(verifiedTicket>0)
+   {
+      Print("SYGNA CRITICAL ALERT | filled position is missing expected SL/TP; attempting immediate emergency close.");
+      bool closeSent=trade.PositionClose(verifiedTicket);
+      uint closeCode=trade.ResultRetcode();
+      bool stillOpen=PositionSelectByTicket(verifiedTicket);
+      if(closeSent && closeCode==TRADE_RETCODE_DONE && !stillOpen)
+         Print("SYGNA EMERGENCY CLOSE | unprotected position closed and absence verified.");
+      else
+         PrintFormat("SYGNA CRITICAL ALERT | emergency close NOT confirmed; ticket=%I64u close_sent=%s retcode=%u %s still_open=%s. Immediate broker-terminal intervention required.",
+            verifiedTicket,closeSent?"true":"false",closeCode,trade.ResultRetcodeDescription(),stillOpen?"true":"false");
+   }
+   else
+      Print("SYGNA CRITICAL ALERT | full fill reported but matching position not found; no retry; inspect broker positions/history immediately.");
 }
 
 void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const double lots,const double riskPercent,const double riskBalance,const int maxSpreadPoints,const bool liveRequested,const ulong magic)
