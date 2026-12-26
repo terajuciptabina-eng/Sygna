@@ -1,6 +1,9 @@
 #ifndef SYGNA_BTC_SIGNAL_MQH
 #define SYGNA_BTC_SIGNAL_MQH
 
+#include <Trade/Trade.mqh>
+#define SYGNA_LIVE_EXECUTION_RELEASED false
+
 double SygnaEMA(const double &v[],int n,int p)
 {
    if(n<=0) return 0.0;
@@ -39,7 +42,91 @@ double SygnaNormalizePrice(const string symbol,const double price,const bool rou
    return NormalizeDouble(normalized,digits);
 }
 
-void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const double lots,const double riskPercent,const double riskBalance,const int maxSpreadPoints)
+
+bool SygnaAttemptExists(const string symbol,const datetime bar)
+{
+   string key=StringFormat("SYGNA_ATTEMPT_%I64d_%s_%I64d",AccountInfoInteger(ACCOUNT_LOGIN),symbol,(long)bar);
+   return GlobalVariableCheck(key);
+}
+bool SygnaSaveAttempt(const string symbol,const datetime bar)
+{
+   string key=StringFormat("SYGNA_ATTEMPT_%I64d_%s_%I64d",AccountInfoInteger(ACCOUNT_LOGIN),symbol,(long)bar);
+   if(GlobalVariableSet(key,(double)TimeCurrent())==0) return false;
+   GlobalVariablesFlush(); return true;
+}
+void SygnaExecuteMarketOrder(const string symbol,const string side,const double lots,
+   const double sl,const double tp,const double riskCap,const int maxSpread,const ulong magic,const datetime bar)
+{
+   if(!SYGNA_LIVE_EXECUTION_RELEASED)
+   { Print("SYGNA EXECUTION LOCK | compile-time release gate CLOSED; no order sent."); return; }
+   if(SygnaAttemptExists(symbol,bar))
+   { Print("SYGNA EXECUTION | attempt already recorded for this signal candle; no retry."); return; }
+   MqlTick q;
+   if(!SymbolInfoTick(symbol,q) || q.bid<=0 || q.ask<q.bid || q.time_msc<=0 ||
+      (long long)TimeCurrent()*1000-q.time_msc>5000)
+   { Print("SYGNA EXECUTION | quote invalid or older than 5 seconds; reject."); return; }
+   double point=SymbolInfoDouble(symbol,SYMBOL_POINT),tick=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
+   double vmin=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MIN),vmax=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MAX),step=SymbolInfoDouble(symbol,SYMBOL_VOLUME_STEP);
+   if(point<=0 || tick<=0 || step<=0 || lots!=0.01 || lots<vmin || lots>vmax ||
+      MathAbs((lots-vmin)/step-MathRound((lots-vmin)/step))>0.000001)
+   { Print("SYGNA EXECUTION | fixed volume contract invalid; reject."); return; }
+   int spread=(int)MathRound((q.ask-q.bid)/point);
+   if(spread<0 || spread>maxSpread)
+   { PrintFormat("SYGNA EXECUTION | spread reject %d/%d points",spread,maxSpread); return; }
+   if(side!="BUY" && side!="SELL") { Print("SYGNA EXECUTION | invalid direction; reject."); return; }
+   ENUM_ORDER_TYPE type=(side=="BUY"?ORDER_TYPE_BUY:ORDER_TYPE_SELL);
+   double entry=(side=="BUY"?q.ask:q.bid);
+   bool levels=(side=="BUY"?(sl<q.bid && tp>q.ask):(sl>q.ask && tp<q.bid));
+   if(!levels) { Print("SYGNA EXECUTION | SL/TP invalid relative to live quote; reject."); return; }
+   double minDist=(double)MathMax(SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL),
+      SymbolInfoInteger(symbol,SYMBOL_TRADE_FREEZE_LEVEL))*point;
+   if(side=="BUY"?((q.bid-sl)<minDist || (tp-q.ask)<minDist):
+                  ((sl-q.ask)<minDist || (q.bid-tp)<minDist))
+   { Print("SYGNA EXECUTION | stops/freeze distance check failed; reject."); return; }
+   double loss=0,margin=0;
+   if(!OrderCalcProfit(type,symbol,lots,entry,sl,loss) || !MathIsValidNumber(loss) || MathAbs(loss)>riskCap)
+   { PrintFormat("SYGNA EXECUTION | SL risk calculation failed/over cap: %.4f / %.4f USD",MathAbs(loss),riskCap); return; }
+   if(!OrderCalcMargin(type,symbol,lots,entry,margin) || !MathIsValidNumber(margin) ||
+      margin>AccountInfoDouble(ACCOUNT_MARGIN_FREE))
+   { Print("SYGNA EXECUTION | margin validation failed; reject."); return; }
+   long mode=SymbolInfoInteger(symbol,SYMBOL_TRADE_MODE);
+   if(mode!=SYMBOL_TRADE_MODE_FULL && !(side=="BUY" && mode==SYMBOL_TRADE_MODE_LONGONLY) &&
+      !(side=="SELL" && mode==SYMBOL_TRADE_MODE_SHORTONLY))
+   { Print("SYGNA EXECUTION | broker trade mode blocks direction; reject."); return; }
+   for(int i=0;i<PositionsTotal();i++)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0) { Print("SYGNA EXECUTION | cannot inspect open positions; reject."); return; }
+      if(PositionGetString(POSITION_SYMBOL)==symbol)
+      { Print("SYGNA EXECUTION | BTC position already open; reject."); return; }
+   }
+   if(!SygnaSaveAttempt(symbol,bar))
+   { Print("SYGNA EXECUTION | cannot persist idempotency marker; reject."); return; }
+   CTrade trade;
+   trade.SetExpertMagicNumber(magic); trade.SetTypeFillingBySymbol(symbol); trade.SetAsyncMode(false);
+   bool sent=(side=="BUY"?trade.Buy(lots,symbol,0.0,sl,tp,"SYGNA BTC M15"):
+                           trade.Sell(lots,symbol,0.0,sl,tp,"SYGNA BTC M15"));
+   uint rc=trade.ResultRetcode();
+   PrintFormat("SYGNA ORDER RESULT | sent=%s retcode=%u %s order=%I64u deal=%I64u volume=%.4f price=%.2f",
+      sent?"true":"false",rc,trade.ResultRetcodeDescription(),trade.ResultOrder(),trade.ResultDeal(),trade.ResultVolume(),trade.ResultPrice());
+   if(!sent || rc!=TRADE_RETCODE_DONE || MathAbs(trade.ResultVolume()-lots)>0.0000001)
+   { Print("SYGNA EXECUTION ALERT | fill not fully confirmed; no retry. Reconcile broker history and positions manually."); return; }
+   bool verified=false;
+   for(int i=0;i<PositionsTotal();i++)
+   {
+      ulong ticket=PositionGetTicket(i); if(ticket==0) continue;
+      if(PositionGetString(POSITION_SYMBOL)==symbol && (ulong)PositionGetInteger(POSITION_MAGIC)==magic)
+      {
+         verified=(MathAbs(PositionGetDouble(POSITION_SL)-sl)<=tick*0.51 &&
+                   MathAbs(PositionGetDouble(POSITION_TP)-tp)<=tick*0.51);
+         break;
+      }
+   }
+   if(!verified) Print("SYGNA CRITICAL ALERT | position/SL/TP verification failed; no retry; immediate manual reconciliation required.");
+   else Print("SYGNA EXECUTION VERIFIED | broker position and protective SL/TP confirmed.");
+}
+
+void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const double lots,const double riskPercent,const double riskBalance,const int maxSpreadPoints,const bool liveRequested,const ulong magic)
 {
    MqlRates raw[];ArraySetAsSeries(raw,true);
    int n=CopyRates(symbol,tf,1,120,raw);
@@ -154,8 +241,12 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    PrintFormat("SYGNA PRE-FLIGHT | margin=%s volume=%s trade_mode=%s exposure=%s quote=%s stops=%s SL_points=%.1f TP1_points=%.1f min_stop_points=%.1f open_BTC_positions=%d",
       marginOK?"PASS":"FAIL",volumeOK?"PASS":"FAIL",tradeModeOK?"PASS":"FAIL",
       exposureOK?"PASS":"BLOCK",quoteOK?"PASS":"FAIL",stopsOK?"PASS":"FAIL",stopDistancePoints,targetDistancePoints,minimumStopPoints,existingPositions);
-   PrintFormat("SYGNA TRADE ELIGIBILITY | direction=%s | status=%s | live_orders=DISABLED",
+   PrintFormat("SYGNA TRADE ELIGIBILITY | direction=%s | status=%s | live_orders=LOCKED",
       side,tradeEligible?"PASS":"BLOCKED");
-   PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE ORDERS LOCKED",dl,dh,slz,sh);
+   if(tradeEligible && liveRequested)
+      SygnaExecuteMarketOrder(symbol,side,lots,stop,t1,riskBudget,maxSpreadPoints,magic,r[n-1].time);
+   else if(tradeEligible)
+      Print("SYGNA EXECUTION LOCK | InpEnableLiveTrading=false; signal only.");
+   PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE EXECUTION LOCKED",dl,dh,slz,sh);
 }
 #endif
