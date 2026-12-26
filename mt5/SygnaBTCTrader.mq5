@@ -73,7 +73,7 @@ void PrintContractDiagnostics()
    SymbolInfoInteger(InpSymbol, SYMBOL_TRADE_CALC_MODE, calcMode);
    SymbolInfoInteger(InpSymbol, SYMBOL_TRADE_MODE, tradeMode);
 
-   double buyMargin=0, sellMargin=0;
+   double point=SymbolInfoDouble(InpSymbol, SYMBOL_POINT);\n   int spreadPoints=(point>0.0 ? (int)MathRound((ask-bid)/point) : 0);\n   double buyMargin=0, sellMargin=0;
    bool buyMarginOK=OrderCalcMargin(ORDER_TYPE_BUY, InpSymbol, InpLots, ask, buyMargin);
    bool sellMarginOK=OrderCalcMargin(ORDER_TYPE_SELL, InpSymbol, InpLots, bid, sellMargin);
    double buyLoss=0, sellLoss=0;
