@@ -1,0 +1,107 @@
+#property strict
+#property version   "0.10"
+#property description "SYGNA BTCUSD.s contract diagnostics and guarded execution scaffold. Live orders disabled."
+
+#include <Trade/Trade.mqh>
+
+input string InpSymbol = "BTCUSD.s";
+input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
+input double InpLots = 0.01;
+input double InpReferenceBalanceUSD = 150.0;
+input double InpRiskPercent = 0.25;
+input double InpDailyLossPercent = 1.0;
+input int InpMaxSpreadPoints = 0; // 0 = report only; set after observing broker spread
+input bool InpEnableLiveTrading = false; // Safety lock: do not enable until contract checks + forward test pass
+input ulong InpMagic = 27122601;
+
+CTrade trade;
+datetime lastBar = 0;
+int lastDay = -1;
+
+int OnInit()
+{
+   if(InpSymbol != "BTCUSD.s" || InpTimeframe != PERIOD_M15)
+   {
+      Print("SYGNA BLOCKED: this EA is restricted to BTCUSD.s on M15.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
+   if(!SymbolSelect(InpSymbol, true))
+   {
+      Print("SYGNA cannot select ", InpSymbol, " error=", GetLastError());
+      return INIT_FAILED;
+   }
+   trade.SetExpertMagicNumber(InpMagic);
+   trade.SetTypeFillingBySymbol(InpSymbol);
+   EventSetTimer(30);
+   PrintContractDiagnostics();
+   Print("SYGNA BTC trader scaffold loaded. LiveTrading=", InpEnableLiveTrading,
+         ". No order can be sent by this diagnostic build.");
+   return INIT_SUCCEEDED;
+}
+
+void OnDeinit(const int reason) { EventKillTimer(); }
+
+void OnTimer()
+{
+   MqlDateTime dt;
+   TimeToStruct(TimeCurrent(), dt);
+   if(dt.day_of_year != lastDay)
+   {
+      lastDay = dt.day_of_year;
+      PrintContractDiagnostics();
+   }
+}
+
+void PrintContractDiagnostics()
+{
+   double bid=0, ask=0, tickSize=0, tickValue=0, contract=0;
+   double vmin=0, vmax=0, vstep=0, marginInitial=0, marginMaintenance=0;
+   long digits=0, stops=0, freeze=0, calcMode=0, tradeMode=0;
+   SymbolInfoDouble(InpSymbol, SYMBOL_BID, bid);
+   SymbolInfoDouble(InpSymbol, SYMBOL_ASK, ask);
+   SymbolInfoDouble(InpSymbol, SYMBOL_TRADE_TICK_SIZE, tickSize);
+   SymbolInfoDouble(InpSymbol, SYMBOL_TRADE_TICK_VALUE, tickValue);
+   SymbolInfoDouble(InpSymbol, SYMBOL_TRADE_CONTRACT_SIZE, contract);
+   SymbolInfoDouble(InpSymbol, SYMBOL_VOLUME_MIN, vmin);
+   SymbolInfoDouble(InpSymbol, SYMBOL_VOLUME_MAX, vmax);
+   SymbolInfoDouble(InpSymbol, SYMBOL_VOLUME_STEP, vstep);
+   SymbolInfoDouble(InpSymbol, SYMBOL_MARGIN_INITIAL, marginInitial);
+   SymbolInfoDouble(InpSymbol, SYMBOL_MARGIN_MAINTENANCE, marginMaintenance);
+   SymbolInfoInteger(InpSymbol, SYMBOL_DIGITS, digits);
+   SymbolInfoInteger(InpSymbol, SYMBOL_TRADE_STOPS_LEVEL, stops);
+   SymbolInfoInteger(InpSymbol, SYMBOL_TRADE_FREEZE_LEVEL, freeze);
+   SymbolInfoInteger(InpSymbol, SYMBOL_TRADE_CALC_MODE, calcMode);
+   SymbolInfoInteger(InpSymbol, SYMBOL_TRADE_MODE, tradeMode);
+
+   double buyMargin=0, sellMargin=0;
+   bool buyMarginOK=OrderCalcMargin(ORDER_TYPE_BUY, InpSymbol, InpLots, ask, buyMargin);
+   bool sellMarginOK=OrderCalcMargin(ORDER_TYPE_SELL, InpSymbol, InpLots, bid, sellMargin);
+   double buyLoss=0, sellLoss=0;
+   double testDistance = MathMax(tickSize, MathAbs(ask-bid)*3.0);
+   bool buyLossOK=OrderCalcProfit(ORDER_TYPE_BUY, InpSymbol, InpLots, ask, ask-testDistance, buyLoss);
+   bool sellLossOK=OrderCalcProfit(ORDER_TYPE_SELL, InpSymbol, InpLots, bid, bid+testDistance, sellLoss);
+
+   PrintFormat("SYGNA SPEC %s | server=%s | account=%s | leverage=1:%d | balance=%.2f %s",
+      InpSymbol, AccountInfoString(ACCOUNT_SERVER), AccountInfoString(ACCOUNT_COMPANY),
+      (int)AccountInfoInteger(ACCOUNT_LEVERAGE), AccountInfoDouble(ACCOUNT_BALANCE),
+      AccountInfoString(ACCOUNT_CURRENCY));
+   PrintFormat("SYGNA SYMBOL | bid=%.*f ask=%.*f spread_points=%d digits=%d contract=%.8f tick_size=%.8f tick_value=%.8f",
+      (int)digits,bid,(int)digits,ask,(int)digits,ask-bid,(int)digits,contract,tickSize,tickValue);
+   PrintFormat("SYGNA VOLUME | min=%.4f max=%.4f step=%.4f | stops_level=%d freeze_level=%d calc_mode=%d trade_mode=%d",
+      vmin,vmax,vstep,(int)stops,(int)freeze,(int)calcMode,(int)tradeMode);
+   PrintFormat("SYGNA MARGIN | initial=%.4f maintenance=%.4f | 0.01 BUY calc=%s %.2f | SELL calc=%s %.2f",
+      marginInitial,marginMaintenance,buyMarginOK?"OK":"FAIL",buyMargin,sellMarginOK?"OK":"FAIL",sellMargin);
+   PrintFormat("SYGNA LOSS TEST | adverse_move=%.8f | BUY calc=%s P/L=%.2f | SELL calc=%s P/L=%.2f | reference_balance=%.2f | proposed_trade_risk=%.3f | proposed_daily_limit=%.3f",
+      testDistance,buyLossOK?"OK":"FAIL",buyLoss,sellLossOK?"OK":"FAIL",
+      InpReferenceBalanceUSD,InpReferenceBalanceUSD*InpRiskPercent/100.0,
+      InpReferenceBalanceUSD*InpDailyLossPercent/100.0);
+   if(!buyMarginOK || !sellMarginOK || !buyLossOK || !sellLossOK)
+      Print("SYGNA WARNING: broker calculation unavailable; live trading must remain disabled.");
+}
+
+void OnTick()
+{
+   // Deliberately no trading implementation in this diagnostic scaffold.
+   // Live execution is blocked until the exact BTCUSD.s contract, stop-distance,
+   // spread and risk calculations are confirmed from the user's MT5 terminal.
+}
