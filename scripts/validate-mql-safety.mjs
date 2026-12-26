@@ -52,13 +52,18 @@ const required = [
 ];
 
 for (const [pattern, message] of required) {
-  assert.match(ea, pattern, message);
+  const source = message.includes("data bridge") ? bridge
+    : message.includes("worker") ? worker
+    : message.includes("dashboard") ? app
+    : message.includes("signal engine") || message.includes("preflight checks") ? signal
+    : ea;
+  assert.match(source, pattern, message);
 }
 
 assert.doesNotMatch(
-  ea + "\n" + signal,
+  ea + "\n" + signal + "\n" + bridge,
   /\b(?:OrderSend|OrderSendAsync|PositionOpen|Buy|Sell)\s*\(/,
-  "diagnostic EA/signal module must not submit orders",
+  "diagnostic EA, signal module and data bridge must not submit orders",
 );
 assert.doesNotMatch(ea, /input bool InpEnableLiveTrading = true/, "live trading must not be enabled");
 console.log("SYGNA MQL safety invariants: PASS (static source checks only; not an MQL5 compile).");
