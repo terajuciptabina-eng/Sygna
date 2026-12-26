@@ -73,8 +73,8 @@ export default function App() {
       </article>
       <aside className="panel signal-panel"><div className="panel-heading"><div><div className="panel-kicker">SIGNAL ENGINE</div><h2>Trade setup</h2></div><Crosshair size={19}/></div>
         {signal ? <><div className={`signal-banner ${directionClass}`}><div><span>DETECTED DIRECTION</span><strong>{signal.direction}</strong></div><span className="signal-score"><Gauge size={15}/> {signal.score} SCORE</span></div>
-          <div className="levels"><div><span>ENTRY ZONE</span><b>{format(signal.entryLow)} — {format(signal.entryHigh)}</b></div><div><span>STOP LOSS</span><b className="negative">{format(signal.stopLoss)}</b></div>{signal.targets.map((target, i) => <div key={i}><span>TAKE PROFIT {i + 1}</span><b className="positive">{format(target)}</b></div>)}</div>
-          }\n          <div className="rationale"><b>WHY THIS SETUP?</b>{signal.rationale.map((r, i) => <p key={i}>• {r}</p>)}</div>
+          {signal.direction !== "WAIT" && <div className="levels"><div><span>ENTRY ZONE</span><b>{format(signal.entryLow)} — {format(signal.entryHigh)}</b></div><div><span>STOP LOSS</span><b className="negative">{format(signal.stopLoss)}</b></div>{signal.targets.map((target, i) => <div key={i}><span>TAKE PROFIT {i + 1}</span><b className="positive">{format(target)}</b></div>)}</div>}
+          <div className="rationale"><b>WHY THIS SETUP?</b>{signal.rationale.map((r, i) => <p key={i}>• {r}</p>)}</div>
         </> : <div className="chart-empty compact"><BrainCircuit size={25}/><b>Insufficient candles</b><span>At least 55 candles are required before analysis.</span></div>}
         <div className="disclaimer"><ShieldCheck size={15}/><span>Decision support only. Validate every setup independently. No order is placed.</span></div>
       </aside>
