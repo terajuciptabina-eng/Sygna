@@ -144,6 +144,12 @@ bool BuildDailyStartEquity(double &baseline, double &cashFlowNet)
    {
       ulong ticket = PositionGetTicket(p);
       if(ticket == 0) return false;
+      datetime positionTime = (datetime)PositionGetInteger(POSITION_TIME);
+      if(positionTime < dayStart)
+      {
+         Print("SYGNA DAILY LOCK | position carried into broker day; exact opening equity cannot be reconstructed safely; fail closed.");
+         return false;
+      }
       floatingNet += PositionGetDouble(POSITION_PROFIT);
       floatingNet += PositionGetDouble(POSITION_SWAP);
    }
@@ -174,7 +180,15 @@ bool EnsureDailyBaseline()
    if(GlobalVariableCheck(lockKey) && GlobalVariableGet(lockKey) > 0.5)
       g_dailyLossLocked = true;
 
-   if(GlobalVariableCheck(key) && GlobalVariableCheck(cashKey))
+   bool hasBaseline = GlobalVariableCheck(key);
+   bool hasCashFlow = GlobalVariableCheck(cashKey);
+   if(hasBaseline != hasCashFlow)
+   {
+      Print("SYGNA DAILY LOCK | incomplete persisted baseline state; fail closed.");
+      return false;
+   }
+
+   if(hasBaseline && hasCashFlow)
    {
       g_dayStartEquity = GlobalVariableGet(key);
       g_dayCashFlowNet = GlobalVariableGet(cashKey);
