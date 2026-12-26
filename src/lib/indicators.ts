@@ -29,7 +29,7 @@ export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   const direction = bullish && momentum < 72 ? "BUY" : bearish && momentum > 28 ? "SELL" : "WAIT";
   const entryLow = last.close - volatility * 0.18, entryHigh = last.close + volatility * 0.18;
   const stopLoss = direction === "BUY" ? last.close - volatility * 1.35 : last.close + volatility * 1.35;
-  const sign = direction === "BUY" ? 1 : -1;
+  const sign = direction === "BUY" ? 1 : direction === "SELL" ? -1 : 0;
   const score = Math.max(0, Math.min(95, Math.round(50 + Math.abs(fast.at(-1)! - slow.at(-1)!) / Math.max(volatility, 1e-9) * 12 + (direction === "BUY" ? momentum - 50 : 50 - momentum) * 0.35)));
   const rationale = [
     bullish ? "EMA 20 is above EMA 50" : bearish ? "EMA 20 is below EMA 50" : "EMA trend is mixed",
@@ -37,6 +37,6 @@ export function buildSignal(market: Market, candles: Candle[]): Signal | null {
     `ATR(14) volatility: ${volatility.toFixed(market === "BTCUSDT" ? 2 : 3)}`,
     "Setup uses closed-candle technical rules; it is not a trained AI probability."
   ];
-  return { market, direction, entryLow, entryHigh, stopLoss, targets: [1, 2, 3].map(r => last.close + sign * volatility * r),
+  return { market, direction, entryLow, entryHigh, stopLoss, targets: [1, 2, 3].map(r => last.close + sign * volatility * 1.35 * r),
     score, rationale, updatedAt: Date.now() };
 }
