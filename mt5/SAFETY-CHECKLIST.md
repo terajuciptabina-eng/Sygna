@@ -1,0 +1,53 @@
+# SYGNA BTCUSD.s operational safety checklist
+
+Status date: 2026-12-27
+
+## Scope lock
+- [x] Symbol fixed to BTCUSD.s in the BTC execution EA.
+- [x] Timeframe fixed to M15.
+- [x] Volume fixed to 0.01; different input is rejected at initialization.
+- [x] Both BUY and SELL signals remain supported by the existing signal module.
+- [x] Live trading input default is false.
+- [x] No order-submission API is present in the diagnostic EA.
+- [ ] Remove/retire older multi-symbol bridge only after dashboard feed migration is separately verified; it is not used as the execution EA.
+
+## Safety implementation status
+- [x] Broker-side OrderCalcProfit diagnostics for BUY and SELL.
+- [x] Broker-side OrderCalcMargin diagnostics for BUY and SELL.
+- [x] Volume min/max/step validation diagnostics.
+- [x] Broker spread measured in points.
+- [ ] Configured maximum spread threshold based on broker-observed M15 BTCUSD.s data.
+- [ ] Enforced stop-loss risk check against the proposed trade cap in the execution preflight.
+- [ ] Persistent daily start-of-day equity baseline and loss lock.
+- [ ] Daily lock persistence across EA restart, terminal restart and reconnect.
+- [ ] One-position account-wide BTCUSD.s guard.
+- [ ] Duplicate signal-bar idempotency persisted before order request.
+- [ ] Stop/TP tick normalization and broker stop/freeze distance validation.
+- [ ] Margin reserve threshold and post-request execution reconciliation.
+- [ ] Order lifecycle and partial-fill/requote/error handling.
+
+## Test evidence
+- [x] GitHub source reviewed.
+- [x] Changes isolated on feature branch.
+- [x] Changed EA source read back from GitHub and inspected for order API calls.
+- [ ] MetaEditor compile evidence.
+- [ ] JustMarkets-Live6 broker contract output.
+- [ ] Historical BTCUSD.s M15 Strategy Tester report.
+- [ ] Demo forward-test journal and broker history reconciliation.
+- [ ] Independent security review.
+- [ ] Explicit owner live authorization.
+
+## Mandatory rejection conditions
+Reject all new entries on any of the following:
+- wrong server/symbol/timeframe/account currency;
+- volume not exactly 0.01 or not aligned to broker volume step;
+- invalid/stale quote or unavailable calculation;
+- spread above approved ceiling;
+- invalid SL/TP, tick size or stops/freeze constraints;
+- risk or margin over approved bound;
+- daily loss lock active or daily baseline unavailable;
+- any BTCUSD.s position already open;
+- signal candle already attempted;
+- unknown state after an order request.
+
+Never infer trade acceptance from a successful function return alone. Verify the server retcode and resulting position/deal details.
