@@ -99,7 +99,7 @@ The live switch remains false in source. No live activation is part of this bran
 | Daily loss lock | Implemented in feature branch; not yet compiled/terminal-tested | Persistent MT5 Global Variable baseline + lock flag, account/server/date-scoped keys, daily rollover; history-based opening-equity reconstruction; fail-closed if reconstruction/persistence fails |
 | Single-position guard | Signal preflight implemented; execution-time recheck pending | Counts all account BTCUSD.s positions; blocks eligibility when any exists |
 | Duplicate-bar persistence | Implemented in diagnostic signal evaluation | Closed-bar timestamp is persisted to an MT5 terminal Global Variable before signal evaluation; restart test pending |
-| SL/TP/margin/spread preflight | Signal preflight implemented; execution-time recheck pending | 500-point spread ceiling, OrderCalcMargin, OrderCalcProfit risk cap, tick-normalized SL/TP and stops/freeze distance checks; no order execution path |
+| SL/TP/margin/spread preflight | Signal preflight and locked execution-time recheck implemented; MetaEditor/broker runtime validation pending | 500-point provisional spread ceiling, OrderCalcMargin, OrderCalcProfit risk cap, tick-normalized SL/TP and stops/freeze distance checks; locked CTrade path repeats critical checks before sending, but remains compile-time/runtime disabled |
 | Historical backtest | Not run | Requires broker BTCUSD.s history and MT5 Strategy Tester |
 | Forward test | Not run | Requires MT5 terminal session |
 | Live activation | Prohibited; compile-time release macro is false and runtime input defaults false | Explicit approval and all gates required |
