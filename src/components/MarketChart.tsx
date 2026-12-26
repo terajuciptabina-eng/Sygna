@@ -6,7 +6,7 @@ export default function MarketChart({ candles, signal, market }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
-  const forecastRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const forecastRef = useRef<ISeriesApi<"Line"> | null>(null);\n  const priceLinesRef = useRef<ReturnType<ISeriesApi<"Candlestick">["createPriceLine"]>[]>([]);
   useEffect(() => {
     if (!host.current) return;
     const chart = createChart(host.current, { width: host.current.clientWidth, height: 360,
@@ -24,7 +24,7 @@ export default function MarketChart({ candles, signal, market }: Props) {
   useEffect(() => {
     if (!candleRef.current || !candles.length) return;
     const data: CandlestickData<Time>[] = candles.map(c => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close }));
-    candleRef.current.setData(data);
+    candleRef.current.setData(data);\n    priceLinesRef.current.forEach(line => candleRef.current?.removePriceLine(line));\n    priceLinesRef.current = [];
     if (signal && forecastRef.current) {
       const last = candles[candles.length - 1], step = 900;
       const direction = signal.direction === "BUY" ? 1 : signal.direction === "SELL" ? -1 : 0;
@@ -36,10 +36,10 @@ export default function MarketChart({ candles, signal, market }: Props) {
       ];
       forecastRef.current.setData(points);
       if (signal.direction !== "WAIT") {
-        candleRef.current.createPriceLine({ price: signal.entryLow, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY LOW" });
-        candleRef.current.createPriceLine({ price: signal.entryHigh, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY HIGH" });
-        candleRef.current.createPriceLine({ price: signal.stopLoss, color: "#f16d79", lineStyle: LineStyle.Dashed, title: "STOP" });
-        signal.targets.forEach((price, i) => candleRef.current?.createPriceLine({ price, color: "#2dd4a7", lineStyle: LineStyle.Dashed, title: `TP${i + 1}` }));
+        priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.entryLow, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY LOW" }));
+        priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.entryHigh, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY HIGH" }));
+        priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.stopLoss, color: "#f16d79", lineStyle: LineStyle.Dashed, title: "STOP" }));
+        signal.targets.forEach((price, i) => { if (candleRef.current) priceLinesRef.current.push(candleRef.current.createPriceLine({ price, color: "#2dd4a7", lineStyle: LineStyle.Dashed, title: `TP${i + 1}` })); });
       }
     } else forecastRef.current?.setData([]);
     chartRef.current?.timeScale().fitContent();
