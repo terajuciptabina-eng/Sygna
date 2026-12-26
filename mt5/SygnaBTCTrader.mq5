@@ -79,6 +79,32 @@ bool PersistSignalBar(const datetime signalBar)
    return true;
 }
 
+bool RefreshDailyCashFlow(double &cashFlowNet)
+{
+   datetime now = TimeCurrent();
+   MqlDateTime dt;
+   TimeToStruct(now, dt);
+   dt.hour = 0; dt.min = 0; dt.sec = 0;
+   datetime dayStart = StructToTime(dt);
+   if(!HistorySelect(dayStart, now))
+   {
+      Print("SYGNA DAILY LOCK | cannot refresh today's cash-flow history; fail closed.");
+      return false;
+   }
+
+   cashFlowNet = 0.0;
+   int total = HistoryDealsTotal();
+   for(int i=0; i<total; i++)
+   {
+      ulong ticket = HistoryDealGetTicket(i);
+      if(ticket == 0) return false;
+      ENUM_DEAL_TYPE dealType = (ENUM_DEAL_TYPE)HistoryDealGetInteger(ticket, DEAL_TYPE);
+      if(IsExternalCashFlow(dealType))
+         cashFlowNet += HistoryDealGetDouble(ticket, DEAL_PROFIT);
+   }
+   return MathIsValidNumber(cashFlowNet);
+}
+
 bool BuildDailyStartEquity(double &baseline, double &cashFlowNet)
 {
    datetime now = TimeCurrent();
@@ -190,6 +216,21 @@ bool DailyLossAllowsNewEntry()
       Print("SYGNA DAILY LOCK | persisted daily lock is active; no new entry.");
       return false;
    }
+
+   double refreshedCashFlow = 0.0;
+   if(!RefreshDailyCashFlow(refreshedCashFlow))
+   {
+      Print("SYGNA DAILY LOCK | cash-flow refresh failed; no new entry.");
+      return false;
+   }
+   string cashKey = DailyCashFlowKey(g_dailyKey);
+   if(GlobalVariableSet(cashKey, refreshedCashFlow) == 0)
+   {
+      Print("SYGNA DAILY LOCK | cannot persist refreshed cash-flow adjustment; no new entry.");
+      return false;
+   }
+   GlobalVariablesFlush();
+   g_dayCashFlowNet = refreshedCashFlow;
 
    double equity = AccountInfoDouble(ACCOUNT_EQUITY);
    double adjustedEquity = equity - g_dayCashFlowNet;
