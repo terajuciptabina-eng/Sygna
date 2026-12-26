@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, BrainCircuit, CircleHelp, Clock3, Crosshair, Gauge, RefreshCw, ShieldCheck, Signal, Wifi, WifiOff } from "lucide-react";
 import MarketChart from "./components/MarketChart";
 import { buildSignal } from "./lib/indicators";
-import { fetchBtcCandles, fetchGoldCandles, marketLabel } from "./lib/market";
+import { fetchMarketCandles, marketLabel } from "./lib/market";
 import type { Candle, FeedState, Market } from "./types";
 
 export default function App() {
-  const [market, setMarket] = useState<Market>("BTCUSDT");
+  const [market, setMarket] = useState<Market>("BTCUSD");
   const [candles, setCandles] = useState<Candle[]>([]);
   const [feed, setFeed] = useState<FeedState>("connecting");
   const [error, setError] = useState("");
@@ -20,7 +20,7 @@ export default function App() {
   const load = useCallback(async () => {
     setBusy(true); setError(""); setFeed("connecting");
     try {
-      const data = market === "BTCUSDT" ? await fetchBtcCandles(interval) : await fetchGoldCandles(interval);
+      const data = await fetchMarketCandles(market, interval);
       setCandles(data); setUpdated(Date.now()); setFeed("live");
     } catch (e) {
       setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable");
@@ -28,7 +28,7 @@ export default function App() {
   }, [market, interval]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    if (market !== "BTCUSDT") return;
+    if (market !== "BTCUSD") return;
     const streamInterval = interval === "1d" ? "1d" : interval;
     const ws = new WebSocket(`wss://stream.binance.com:9443/ws/btcusdt@kline_${streamInterval}`);
     ws.onmessage = event => {
@@ -45,7 +45,7 @@ export default function App() {
     ws.onerror = () => setFeed("delayed");
     return () => ws.close();
   }, [market]);
-  const format = (n?: number) => n == null ? "—" : market === "BTCUSDT" ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : n.toFixed(3);
+  const format = (n?: number) => n == null ? "—" : market === "BTCUSD" ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : n.toFixed(3);
   const feedText = feed === "live" ? "LIVE FEED" : feed === "connecting" ? "CONNECTING" : feed === "delayed" ? "DELAYED" : "OFFLINE";
   const directionClass = signal?.direction === "BUY" ? "positive" : signal?.direction === "SELL" ? "negative" : "neutral";
   return <main className="app-shell">
@@ -53,16 +53,16 @@ export default function App() {
       <a className="brand" href="#"><span className="brand-mark">S</span><span>SYGNA<small>MARKET INTELLIGENCE</small></span></a>
       <div className="topbar-right"><span className={`feed-pill ${feed}`}>{feed === "live" ? <Wifi size={13}/> : <WifiOff size={13}/>} {feedText}</span><span className="private-tag"><ShieldCheck size={13}/> PRIVATE WORKSPACE</span></div>
     </header>
-    <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> AI-ASSISTED MARKET INTELLIGENCE</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>Technical market analysis and scenario projections for Bitcoin and Gold.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.1.0 · FOUNDATION</strong></div></section>
+    <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> JUSTMARKETS MT5 MARKET INTELLIGENCE</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>Technical market analysis and scenario projections for Bitcoin and Gold.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.1.0 · FOUNDATION</strong></div></section>
     <nav className="market-tabs" aria-label="Market selection">
-      <button className={market === "BTCUSDT" ? "market-tab active" : "market-tab"} onClick={() => setMarket("BTCUSDT")}><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTC / USDT</small></span></button>
+      <button className={market === "BTCUSDT" ? "market-tab active" : "market-tab"} onClick={() => setMarket("BTCUSDT")}><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTC / USD</small></span></button>
       <button className={market === "XAUUSD" ? "market-tab active" : "market-tab"} onClick={() => setMarket("XAUUSD")}><span className="coin-icon gold">Au</span><span><b>GOLD</b><small>XAU / USD</small></span></button>
       <div className="tab-spacer"/><label className="interval-select">TIMEFRAME <select value={interval} onChange={e => setInterval(e.target.value)}><option value="15m">15 MIN</option><option value="1h">1 HOUR</option><option value="4h">4 HOURS</option><option value="1d">1 DAY</option></select></label>
       <button className="icon-button" onClick={() => void load()} disabled={busy} aria-label="Refresh market data"><RefreshCw size={16} className={busy ? "spin" : ""}/></button>
     </nav>
     {error && <div className="notice"><CircleHelp size={16}/><span>{market === "XAUUSD" ? "Gold feed is not connected. " : ""}{error}</span><button onClick={() => void load()}>Retry</button></div>}
     <section className="metrics-grid">
-      <article className="metric-card"><span className="metric-label">LAST PRICE</span><strong className="price-value">{price ? (market === "BTCUSDT" ? "$" : "$") + format(price) : "—"}</strong><span className={change >= 0 ? "change positive" : "change negative"}>{change >= 0 ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>} {price ? change.toFixed(2) + "% · last candle" : "Awaiting feed"}</span></article>
+      <article className="metric-card"><span className="metric-label">LAST PRICE</span><strong className="price-value">{price ? ("$") + format(price) : "—"}</strong><span className={change >= 0 ? "change positive" : "change negative"}>{change >= 0 ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>} {price ? change.toFixed(2) + "% · last candle" : "Awaiting feed"}</span></article>
       <article className="metric-card"><span className="metric-label">AI DIRECTIONAL BIAS</span><strong className={`bias-value ${directionClass}`}>{signal?.direction ?? "ANALYSING"}</strong><span className="metric-foot">Rule-based technical assessment</span></article>
       <article className="metric-card"><span className="metric-label">SETUP QUALITY SCORE</span><strong className="score-value">{signal ? signal.score + "/100" : "—"}</strong><span className="metric-foot">Not a probability of profit</span></article>
       <article className="metric-card"><span className="metric-label">MARKET DATA</span><strong className={`data-value ${feed}`}>{feedText}</strong><span className="metric-foot">{updated ? "Updated " + new Date(updated).toLocaleTimeString() : "No timestamp yet"}</span></article>
@@ -81,7 +81,7 @@ export default function App() {
       </aside>
     </section>
     <section className="lower-grid"><article className="panel"><div className="panel-heading"><div><div className="panel-kicker">MARKET CONTEXT</div><h2>Technical indicators</h2></div><Activity size={18}/></div><div className="indicator-list"><div><span>EMA 20 / EMA 50</span><b>{signal ? "Calculated" : "—"}</b></div><div><span>RSI (14)</span><b>{candles.length >= 15 ? "Calculated" : "—"}</b></div><div><span>ATR (14)</span><b>{candles.length >= 15 ? "Calculated" : "—"}</b></div><div><span>Timeframe</span><b>{interval.toUpperCase()}</b></div></div></article>
-      <article className="panel"><div className="panel-heading"><div><div className="panel-kicker">DATA CONNECTIVITY</div><h2>Feed health</h2></div><Signal size={18}/></div><div className="feed-list"><div><span><i className={market === "BTCUSDT" && feed === "live" ? "status-dot live" : "status-dot"}/> Binance public market data</span><b>{market === "BTCUSDT" && feed === "live" ? "CONNECTED" : "NOT ACTIVE"}</b></div><div><span><i className="status-dot"/> MT5 broker · XAUUSD</span><b>NOT CONFIGURED</b></div><div><span><i className="status-dot"/> Signal history / backtest</span><b>NOT IMPLEMENTED</b></div></div></article></section>
+      <article className="panel"><div className="panel-heading"><div><div className="panel-kicker">DATA CONNECTIVITY</div><h2>Feed health</h2></div><Signal size={18}/></div><div className="feed-list"><div><span><i className={market === "BTCUSDT" && feed === "live" ? "status-dot live" : "status-dot"}/> JustMarkets MT5 · BTCUSD.s</span><b>{market === "BTCUSDT" && feed === "live" ? "CONNECTED" : "NOT ACTIVE"}</b></div><div><span><i className="status-dot"/> JustMarkets MT5 · XAUUSD.s</span><b>NOT CONFIGURED</b></div><div><span><i className="status-dot"/> Signal history / backtest</span><b>NOT IMPLEMENTED</b></div></div></article></section>
     <footer><span>SYGNA © {new Date().getFullYear()} · PERSONAL MARKET INTELLIGENCE</span><span><Clock3 size={12}/> {updated ? "Last update " + new Date(updated).toLocaleTimeString() : "Waiting for feed"}</span></footer>
   </main>;
 }
