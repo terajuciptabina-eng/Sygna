@@ -21,6 +21,7 @@ bool PostPayload(string body,string label){
 int OnInit(){
  string s=ActiveSymbol();
  if(s!="BTCUSD.s"||SygnaTimeframe!=PERIOD_M15||Tf()!="M15"){Print("SYGNA unsupported symbol/timeframe: ",s," ",Tf());return INIT_PARAMETERS_INCORRECT;}
+ if(SygnaToken==""||SygnaToken=="SET_YOUR_WORKER_SECRET"){Print("SYGNA bridge blocked: configure the Worker ingest token in EA inputs.");return INIT_PARAMETERS_INCORRECT;}
  if(!SymbolSelect(s,true))return INIT_FAILED;
  EventSetTimer(MathMax(10,SendEverySeconds));Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; no orders.");return INIT_SUCCEEDED;
 }
