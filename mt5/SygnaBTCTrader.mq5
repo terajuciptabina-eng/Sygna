@@ -299,6 +299,15 @@ int OnInit()
       Print("SYGNA BLOCKED: fixed lot must remain 0.01.");
       return INIT_PARAMETERS_INCORRECT;
    }
+
+   if(InpReferenceBalanceUSD != 180.0 ||
+      InpRiskPercent <= 0.0 || InpRiskPercent > 0.25 ||
+      InpDailyLossPercent <= 0.0 || InpDailyLossPercent > 1.0 ||
+      InpMaxSpreadPoints <= 0 || InpMaxSpreadPoints > 500)
+   {
+      Print("SYGNA BLOCKED: risk reference/limits exceed the current provisional safety envelope.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
    if(!SymbolSelect(InpSymbol, true))
    {
       Print("SYGNA cannot select ", InpSymbol, " error=", GetLastError());
