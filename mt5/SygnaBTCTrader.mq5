@@ -17,6 +17,7 @@ input ulong InpMagic = 27122601;
 int lastDayOfYear = -1;
 datetime lastSignalBar = 0;
 double g_dayStartEquity = 0.0;
+double g_dayCashFlowNet = 0.0;
 bool g_dailyBaselineReady = false;
 bool g_dailyLossLocked = false;
 string g_dailyKey = "";
@@ -34,7 +35,7 @@ string DailyEquityKey()
 {
    MqlDateTime dt;
    TimeToStruct(TimeCurrent(), dt);
-   return StringFormat("SYGNA_D_%I64d_%u_%04d%02d%02d",
+   return StringFormat("SYGNA_D_V2_%I64d_%u_%04d%02d%02d",
       AccountInfoInteger(ACCOUNT_LOGIN), DailyServerHash(),
       dt.year, dt.mon, dt.day);
 }
@@ -42,6 +43,21 @@ string DailyEquityKey()
 string DailyLockKey(const string baselineKey)
 {
    return baselineKey + "_LOCK";
+}
+
+string DailyCashFlowKey(const string baselineKey)
+{
+   return baselineKey + "_CASH";
+}
+
+bool IsExternalCashFlow(const ENUM_DEAL_TYPE dealType)
+{
+   // Deposits, withdrawals, credit movements, bonuses and corrections change
+   // account equity but are not trading losses for the daily-loss guard.
+   return (dealType == DEAL_TYPE_BALANCE ||
+           dealType == DEAL_TYPE_CREDIT ||
+           dealType == DEAL_TYPE_BONUS ||
+           dealType == DEAL_TYPE_CORRECTION);
 }
 
 string SignalBarKey()
@@ -63,7 +79,7 @@ bool PersistSignalBar(const datetime signalBar)
    return true;
 }
 
-bool BuildDailyStartEquity(double &baseline)
+bool BuildDailyStartEquity(double &baseline, double &cashFlowNet)
 {
    datetime now = TimeCurrent();
    MqlDateTime dt;
@@ -77,12 +93,21 @@ bool BuildDailyStartEquity(double &baseline)
    }
 
    double dealsNet = 0.0;
+   cashFlowNet = 0.0;
    int total = HistoryDealsTotal();
    for(int i=0; i<total; i++)
    {
       ulong ticket = HistoryDealGetTicket(i);
       if(ticket == 0) return false;
-      dealsNet += HistoryDealGetDouble(ticket, DEAL_PROFIT);
+      ENUM_DEAL_TYPE dealType = (ENUM_DEAL_TYPE)HistoryDealGetInteger(ticket, DEAL_TYPE);
+      double profit = HistoryDealGetDouble(ticket, DEAL_PROFIT);
+      if(IsExternalCashFlow(dealType))
+      {
+         // Keep external cash movements separate: they must not trip the loss guard.
+         cashFlowNet += profit;
+         continue;
+      }
+      dealsNet += profit;
       dealsNet += HistoryDealGetDouble(ticket, DEAL_COMMISSION);
       dealsNet += HistoryDealGetDouble(ticket, DEAL_SWAP);
       dealsNet += HistoryDealGetDouble(ticket, DEAL_FEE);
@@ -97,10 +122,12 @@ bool BuildDailyStartEquity(double &baseline)
       floatingNet += PositionGetDouble(POSITION_SWAP);
    }
 
-   // Reconstruct start-of-day equity from current equity less today's
-   // realized deal results and current floating P/L across the account.
-   baseline = AccountInfoDouble(ACCOUNT_EQUITY) - dealsNet - floatingNet;
-   return (baseline > 0.0 && MathIsValidNumber(baseline));
+   // Reconstruct start-of-day equity from current equity less today's trading/
+   // account P&L, external cash movements and current floating P/L.
+   baseline = AccountInfoDouble(ACCOUNT_EQUITY) - dealsNet - cashFlowNet - floatingNet;
+   PrintFormat("SYGNA DAILY RECON | deals_net=%.2f cash_flow_net=%.2f floating=%.2f current_equity=%.2f reconstructed_baseline=%.2f",
+      dealsNet,cashFlowNet,floatingNet,AccountInfoDouble(ACCOUNT_EQUITY),baseline);
+   return (baseline > 0.0 && MathIsValidNumber(baseline) && MathIsValidNumber(cashFlowNet));
 }
 
 bool EnsureDailyBaseline()
@@ -111,36 +138,41 @@ bool EnsureDailyBaseline()
       // A new broker-server date gets a new baseline and a fresh daily lock state.
       g_dailyKey = key;
       g_dayStartEquity = 0.0;
+      g_dayCashFlowNet = 0.0;
       g_dailyBaselineReady = false;
       g_dailyLossLocked = false;
    }
 
+   string cashKey = DailyCashFlowKey(key);
    string lockKey = DailyLockKey(key);
    if(GlobalVariableCheck(lockKey) && GlobalVariableGet(lockKey) > 0.5)
       g_dailyLossLocked = true;
 
-   if(GlobalVariableCheck(key))
+   if(GlobalVariableCheck(key) && GlobalVariableCheck(cashKey))
    {
       g_dayStartEquity = GlobalVariableGet(key);
-      g_dailyBaselineReady = (g_dayStartEquity > 0.0 && MathIsValidNumber(g_dayStartEquity));
+      g_dayCashFlowNet = GlobalVariableGet(cashKey);
+      g_dailyBaselineReady = (g_dayStartEquity > 0.0 && MathIsValidNumber(g_dayStartEquity) && MathIsValidNumber(g_dayCashFlowNet));
       if(!g_dailyBaselineReady)
          Print("SYGNA DAILY LOCK | persisted baseline invalid; fail closed.");
       return g_dailyBaselineReady;
    }
 
-   double reconstructed = 0.0;
-   if(!BuildDailyStartEquity(reconstructed))
+   double reconstructed = 0.0, reconstructedCashFlow = 0.0;
+   if(!BuildDailyStartEquity(reconstructed,reconstructedCashFlow))
    {
       Print("SYGNA DAILY LOCK | baseline reconstruction failed; fail closed.");
       return false;
    }
-   if(GlobalVariableSet(key, reconstructed) == 0)
+   if(GlobalVariableSet(key, reconstructed) == 0 ||
+      GlobalVariableSet(cashKey, reconstructedCashFlow) == 0)
    {
-      Print("SYGNA DAILY LOCK | cannot persist baseline; fail closed.");
+      Print("SYGNA DAILY LOCK | cannot persist baseline/cash-flow adjustment; fail closed.");
       return false;
    }
    GlobalVariablesFlush();
    g_dayStartEquity = reconstructed;
+   g_dayCashFlowNet = reconstructedCashFlow;
    g_dailyBaselineReady = true;
    PrintFormat("SYGNA DAILY LOCK | persisted start-of-day equity baseline=%.2f %s",
       g_dayStartEquity, AccountInfoString(ACCOUNT_CURRENCY));
@@ -160,7 +192,8 @@ bool DailyLossAllowsNewEntry()
    }
 
    double equity = AccountInfoDouble(ACCOUNT_EQUITY);
-   double loss = MathMax(0.0, g_dayStartEquity - equity);
+   double adjustedEquity = equity - g_dayCashFlowNet;
+   double loss = MathMax(0.0, g_dayStartEquity - adjustedEquity);
    double limit = g_dayStartEquity * InpDailyLossPercent / 100.0;
    if(InpDailyLossPercent <= 0.0 || !MathIsValidNumber(equity) || limit <= 0.0)
    {
@@ -181,8 +214,8 @@ bool DailyLossAllowsNewEntry()
       GlobalVariablesFlush();
    }
 
-   PrintFormat("SYGNA DAILY EQUITY GUARD | baseline=%.2f equity=%.2f loss=%.2f limit=%.2f (%.3f%%) | %s",
-      g_dayStartEquity, equity, loss, limit, InpDailyLossPercent,
+   PrintFormat("SYGNA DAILY EQUITY GUARD | baseline=%.2f equity=%.2f cash_flow=%.2f adjusted_equity=%.2f loss=%.2f limit=%.2f (%.3f%%) | %s",
+      g_dayStartEquity, equity, g_dayCashFlowNet, adjustedEquity, loss, limit, InpDailyLossPercent,
       g_dailyLossLocked ? "LOCKED - NO NEW ENTRY" : "PASS");
    return !g_dailyLossLocked;
 }
@@ -302,8 +335,9 @@ void PrintContractDiagnostics()
 
    double base=(InpReferenceBalanceUSD>0.0?InpReferenceBalanceUSD:AccountInfoDouble(ACCOUNT_BALANCE));
    double dailyCap=(g_dailyBaselineReady?g_dayStartEquity*InpDailyLossPercent/100.0:0.0);
-   PrintFormat("SYGNA PROVISIONAL RISK | reference=%.2f USD | trade_cap=%.4f USD | day_start_equity=%.4f %s | daily_cap=%.4f %s | daily enforcement=ACTIVE",
+   PrintFormat("SYGNA PROVISIONAL RISK | reference=%.2f USD | trade_cap=%.4f USD | day_start_equity=%.4f %s | cash_flow_adjustment=%.4f %s | daily_cap=%.4f %s | daily enforcement=ACTIVE",
       base,base*InpRiskPercent/100.0,g_dayStartEquity,AccountInfoString(ACCOUNT_CURRENCY),
+      g_dayCashFlowNet,AccountInfoString(ACCOUNT_CURRENCY),
       dailyCap,AccountInfoString(ACCOUNT_CURRENCY));
    bool volumeOK=(vstep>0.0 && InpLots>=vmin && InpLots<=vmax &&
       MathAbs((InpLots-vmin)/vstep-MathRound((InpLots-vmin)/vstep))<0.000001);
