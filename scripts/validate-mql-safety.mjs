@@ -18,6 +18,7 @@ const required = [
   [/HistorySelect\(dayStart, now\)/, "daily baseline history reconstruction missing"],
   [/if\(!DailyLossAllowsNewEntry\(\)\)/, "daily guard must gate signal evaluation"],
   [/GlobalVariableSet\(key, \(double\)signalBar\)/, "closed signal bar must be persisted"],
+  [/GlobalVariablesFlush\(\);/, "persistent state must be flushed to disk"],
   [/if\(closedSignalBar<=persistedBar\)/, "persisted signal bar must block duplicate evaluation"],
   [/SygnaEvaluateBTCSignal\(InpSymbol,InpTimeframe,InpLots/, "signal evaluator call missing"],
   [/OrderCalcProfit\(/, "broker-side risk calculation missing"],
