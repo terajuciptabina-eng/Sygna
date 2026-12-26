@@ -1,3 +1,4 @@
+#property version "001.000"
 #include <Trade/Trade.mqh>
 #include "SygnaBTCSignal.mqh"
 
