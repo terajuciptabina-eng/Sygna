@@ -7,6 +7,9 @@ const signal = readFileSync("mt5/SygnaBTCSignal.mqh", "utf8");
 const required = [
   [/input string InpSymbol = "BTCUSD\.s"/, "symbol must be BTCUSD.s"],
   [/input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15/, "timeframe must be M15"],
+  [/input double InpReferenceBalanceUSD = 180\\.0/, "risk reference must remain USD 180"],
+  [/AccountInfoString\\(ACCOUNT_SERVER\\) != "JustMarkets-Live6"/, "broker server must be JustMarkets-Live6"],
+  [/AccountInfoString\\(ACCOUNT_CURRENCY\\) != "USD"/, "account currency must be USD"],
   [/input double InpLots = 0\.01/, "default lot must be 0.01"],
   [/input bool InpEnableLiveTrading = false/, "live trading must default OFF"],
   [/if\(InpSymbol != "BTCUSD\.s" \|\| InpTimeframe != PERIOD_M15\)/, "runtime scope lock missing"],
