@@ -1,4 +1,4 @@
-import type { Candle, Signal, Market } from "../types";
+import type { Candle, Signal, Market, PriceZone } from "../types";
 
 export function ema(values: number[], period: number): number[] {
   if (!values.length) return [];
@@ -20,6 +20,24 @@ export function atr(candles: Candle[], period = 14): number {
   const trs = candles.slice(1).map((c, i) => Math.max(c.high - c.low, Math.abs(c.high - candles[i].close), Math.abs(c.low - candles[i].close)));
   return trs.slice(-period).reduce((a, b) => a + b, 0) / Math.min(period, trs.length);
 }
+function deriveZones(candles: Candle[], volatility: number) {
+  const recent = candles.slice(-60);
+  const pivotHighs: number[] = [], pivotLows: number[] = [];
+  for (let i = 2; i < recent.length - 2; i++) {
+    const c = recent[i];
+    if (c.high > recent[i-1].high && c.high > recent[i-2].high && c.high >= recent[i+1].high && c.high >= recent[i+2].high) pivotHighs.push(c.high);
+    if (c.low < recent[i-1].low && c.low < recent[i-2].low && c.low <= recent[i+1].low && c.low <= recent[i+2].low) pivotLows.push(c.low);
+  }
+  const last = candles[candles.length - 1];
+  const width = Math.max(volatility * 0.3, last.close * 0.0001);
+  const nearestBelow = pivotLows.filter(x => x <= last.close).sort((a,b) => b-a)[0];
+  const nearestAbove = pivotHighs.filter(x => x >= last.close).sort((a,b) => a-b)[0];
+  const demandBase = nearestBelow ?? Math.min(...recent.map(c => c.low));
+  const supplyBase = nearestAbove ?? Math.max(...recent.map(c => c.high));
+  const demand: PriceZone = { low: demandBase - width * 0.35, high: demandBase + width * 0.65, midpoint: demandBase + width * 0.15 };
+  const supply: PriceZone = { low: supplyBase - width * 0.65, high: supplyBase + width * 0.35, midpoint: supplyBase - width * 0.15 };
+  return { demandZone: demand, supplyZone: supply, support: demandBase, resistance: supplyBase };
+}
 export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   if (candles.length < 55) return null;
   const closes = candles.map(c => c.close), fast = ema(closes, 20), slow = ema(closes, 50);
@@ -27,16 +45,23 @@ export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   const momentum = rsi(closes), bullish = fast[fast.length - 1] > slow[slow.length - 1] && last.close > fast[fast.length - 1];
   const bearish = fast[fast.length - 1] < slow[slow.length - 1] && last.close < fast[fast.length - 1];
   const direction = bullish && momentum < 72 ? "BUY" : bearish && momentum > 28 ? "SELL" : "WAIT";
-  const entryLow = last.close - volatility * 0.18, entryHigh = last.close + volatility * 0.18;
-  const stopLoss = direction === "BUY" ? last.close - volatility * 1.35 : last.close + volatility * 1.35;
+  const zones = deriveZones(candles, volatility);
+  const entryLow = direction === "BUY" ? Math.max(zones.demandZone.low, last.close - volatility * 0.35) : direction === "SELL" ? last.close - volatility * 0.18 : last.close - volatility * 0.18;
+  const entryHigh = direction === "BUY" ? last.close + volatility * 0.18 : direction === "SELL" ? Math.min(zones.supplyZone.high, last.close + volatility * 0.35) : last.close + volatility * 0.18;
+  const stopLoss = direction === "BUY" ? Math.min(zones.demandZone.low, last.close - volatility * 1.35) : direction === "SELL" ? Math.max(zones.supplyZone.high, last.close + volatility * 1.35) : last.close;
   const sign = direction === "BUY" ? 1 : direction === "SELL" ? -1 : 0;
+  const risk = direction === "BUY" ? Math.max(0, entryHigh - stopLoss) : direction === "SELL" ? Math.max(0, stopLoss - entryLow) : 0;
+  const targets = [1, 2, 3].map(r => last.close + sign * Math.max(volatility * 1.35, risk / 3) * r);
+  const riskReward = targets.map(target => risk > 0 ? Math.abs(target - (direction === "BUY" ? entryHigh : entryLow)) / risk : 0);
   const score = Math.max(0, Math.min(95, Math.round(50 + Math.abs(fast[fast.length - 1] - slow[slow.length - 1]) / Math.max(volatility, 1e-9) * 12 + (direction === "BUY" ? momentum - 50 : 50 - momentum) * 0.35)));
   const rationale = [
     bullish ? "EMA 20 is above EMA 50" : bearish ? "EMA 20 is below EMA 50" : "EMA trend is mixed",
     `RSI(14) is ${momentum.toFixed(1)}`,
     `ATR(14) volatility: ${volatility.toFixed(market === "BTCUSD" ? 2 : 3)}`,
+    `Demand and supply zones use recent 5-bar swing pivots across ${recentLength(candles)} candles.`,
+    "Zones are technical estimates, not guaranteed reversal levels.",
     "Setup uses closed-candle technical rules; it is not a trained AI probability."
   ];
-  return { market, direction, entryLow, entryHigh, stopLoss, targets: [1, 2, 3].map(r => last.close + sign * volatility * 1.35 * r),
-    score, rationale, updatedAt: Date.now() };
+  return { market, direction, entryLow, entryHigh, stopLoss, targets, ...zones, riskReward, score, rationale, updatedAt: Date.now() };
 }
+function recentLength(candles: Candle[]) { return Math.min(60, candles.length); }
