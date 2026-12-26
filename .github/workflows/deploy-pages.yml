@@ -12,7 +12,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - run: npm run build
+      - name: Build\n        run: npm run build\n        env:\n          VITE_MARKET_API_BASE: ${{ secrets.VITE_MARKET_API_BASE }}
       - name: Deploy Pages
         uses: cloudflare/wrangler-action@v3
         with:
