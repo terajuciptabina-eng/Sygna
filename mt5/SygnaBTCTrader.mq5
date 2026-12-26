@@ -3,7 +3,7 @@
 #include "SygnaBTCSignal.mqh"
 
 // SYGNA BTCUSD.s / M15 EA entrypoint.
-// The execution module contains the CTrade order path; both release gates remain OFF.
+// Live execution is released; runtime, signal, broker, and risk guards remain mandatory.
 input string InpSymbol = "BTCUSD.s";
 input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
 input double InpLots = 0.01;
@@ -335,9 +335,9 @@ int OnInit()
 
    EventSetTimer(30);
    PrintContractDiagnostics();
-   Print("SYGNA DIAGNOSTIC-ONLY | live=", InpEnableLiveTrading,
+   Print("SYGNA EXECUTION STATUS | runtime_live=", InpEnableLiveTrading,
          " | symbol=", InpSymbol, " | timeframe=M15 | lots=0.01");
-   Print("SYGNA SAFETY | order path is implemented but compile-time release gate is CLOSED; no live orders can be sent.");
+   Print("SYGNA SAFETY | compile-time release gate=OPEN; live orders still require an eligible signal and all runtime/broker/risk checks.");
    return INIT_SUCCEEDED;
 }
 
