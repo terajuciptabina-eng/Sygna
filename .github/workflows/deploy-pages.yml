@@ -37,6 +37,51 @@ jobs:
         env:
           VITE_MARKET_API_BASE: ${{ secrets.VITE_MARKET_API_BASE }}
 
+      - name: Ensure Cloudflare Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          const base = 'https://api.cloudflare.com/client/v4';
+          const headers = {
+            Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+            'Content-Type': 'application/json'
+          };
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const endpoint = `${base}/accounts/${account}/pages/projects`;
+          const listResponse = await fetch(endpoint, { headers });
+          const list = await listResponse.json();
+          if (!listResponse.ok || !list.success) {
+            console.error('Unable to list Cloudflare Pages projects:', JSON.stringify(list.errors || list));
+            process.exit(1);
+          }
+          const exists = (list.result || []).some(project => project.name === 'sygna');
+          if (exists) {
+            console.log('Cloudflare Pages project sygna already exists.');
+          } else {
+            const createResponse = await fetch(endpoint, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                name: 'sygna',
+                production_branch: 'main',
+                build_config: {
+                  build_command: 'npm run build',
+                  destination_dir: 'dist',
+                  root_dir: '/'
+                }
+              })
+            });
+            const created = await createResponse.json();
+            if (!createResponse.ok || !created.success) {
+              console.error('Unable to create Cloudflare Pages project:', JSON.stringify(created.errors || created));
+              process.exit(1);
+            }
+            console.log('Created Cloudflare Pages project sygna.');
+          }
+          NODE
+
       - name: Deploy Pages
         uses: cloudflare/wrangler-action@v3
         with:
