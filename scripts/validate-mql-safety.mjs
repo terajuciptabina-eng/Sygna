@@ -60,6 +60,7 @@ const required = [
   [/SygnaNormalizePrice\(symbol,stop,false\)/, "BUY stop must be normalized to broker tick size"],
   [/SygnaNormalizePrice\(symbol,stop,true\)/, "SELL stop must be normalized to broker tick size"],
   [/bool stopsOK=/, "SL/TP stop-distance preflight must be enforced"],
+  [/targetDistancePoints>=minimumStopPoints/, "TP1 must respect broker minimum stop distance"],
   [/marginOK && volumeOK && tradeModeOK && exposureOK && quoteOK && stopsOK/, "all preflight guards must be required for eligibility"],
   [/SYGNA TRADE ELIGIBILITY/, "signal must explicitly report whether preflight checks pass"],
 ];
