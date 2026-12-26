@@ -96,6 +96,12 @@ jobs:
       - name: Smoke test production endpoints
         run: |
           set -euo pipefail
+          echo "DNS CNAME resolution:"
+          getent ahosts sygna.hellogomogie.com || true
+          if command -v dig >/dev/null 2>&1; then
+            dig +noall +answer sygna.hellogomogie.com CNAME
+            dig +noall +answer sygna.hellogomogie.com A
+          fi
           for url in https://sygna.pages.dev https://sygna.hellogomogie.com; do
             echo "Checking $url"
             curl --fail --silent --show-error --location --max-time 30 "$url" -o /tmp/sygna.html
