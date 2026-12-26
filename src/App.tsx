@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownRight, ArrowUpRight, BrainCircuit, ChevronDown, CircleHelp, Clock3, Crosshair, Gauge, RefreshCw, ShieldCheck, Signal, Wifi, WifiOff } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, BrainCircuit, CircleHelp, Clock3, Crosshair, Gauge, RefreshCw, ShieldCheck, Signal, Wifi, WifiOff } from "lucide-react";
 import MarketChart from "./components/MarketChart";
 import { buildSignal } from "./lib/indicators";
 import { fetchBtcCandles, fetchGoldCandles, marketLabel } from "./lib/market";
