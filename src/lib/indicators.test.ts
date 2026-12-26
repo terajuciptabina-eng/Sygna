@@ -7,4 +7,27 @@ describe("technical indicators", () => {
   it("calculates an EMA series with the same length as input", () => { expect(ema(closes, 20)).toHaveLength(closes.length); });
   it("returns 100 for a strictly rising RSI series", () => { expect(rsi(closes)).toBe(100); });
   it("calculates a positive ATR", () => { expect(atr(candles)).toBeGreaterThan(0); });
+  it("builds bounded supply and demand zones and ordered trade levels", async () => {
+    const { buildSignal } = await import("./indicators");
+    const series: Candle[] = Array.from({ length: 100 }, (_, i) => {
+      const close = 100 + i * 0.12 + Math.sin(i * 0.8) * 0.55;
+      const open = close - Math.sin(i * 0.8) * 0.18;
+      return { time: i * 900, open, high: Math.max(open, close) + 0.35, low: Math.min(open, close) - 0.35, close, volume: 100 };
+    });
+    const result = buildSignal("BTCUSD", series);
+    expect(result).not.toBeNull();
+    expect(result?.demandZone?.low).toBeLessThan(result?.demandZone?.high ?? Infinity);
+    expect(result?.supplyZone?.low).toBeLessThan(result?.supplyZone?.high ?? Infinity);
+    expect(result?.targets).toHaveLength(3);
+    expect(result?.riskReward).toHaveLength(3);
+    if (result?.direction === "BUY") {
+      expect(result.stopLoss).toBeLessThan(result.entryLow);
+      expect(result.targets[0]).toBeGreaterThan(result.entryHigh);
+    }
+    if (result?.direction === "SELL") {
+      expect(result.stopLoss).toBeGreaterThan(result.entryHigh);
+      expect(result.targets[0]).toBeLessThan(result.entryLow);
+    }
+  });
+
 });
