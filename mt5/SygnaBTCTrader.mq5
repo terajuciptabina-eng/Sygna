@@ -8,7 +8,7 @@ input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
 input double InpLots = 0.01;
 input double InpReferenceBalanceUSD = 0.0; // 0 = use current MT5 account balance
 input double InpRiskPercent = 0.25;        // provisional diagnostic threshold
-input double InpDailyLossPercent = 1.0;    // provisional; not active enforcement yet
+input double InpDailyLossPercent = 1.0;    // provisional daily equity-loss lock; owner approval still required
 input int InpMaxSpreadPoints = 0;          // 0 = diagnostic only; no spread ceiling configured
 input bool InpEnableLiveTrading = false;   // retained safety lock; no order API exists here
 input ulong InpMagic = 27122601;
@@ -18,13 +18,29 @@ datetime lastSignalBar = 0;
 double g_dayStartEquity = 0.0;
 bool g_dailyBaselineReady = false;
 bool g_dailyLossLocked = false;
+string g_dailyKey = "";
+
+uint DailyServerHash()
+{
+   string server = AccountInfoString(ACCOUNT_SERVER);
+   uint hash = 2166136261;
+   for(int i=0; i<StringLen(server); i++)
+      hash = (hash ^ (uint)StringGetCharacter(server,i)) * 16777619;
+   return hash;
+}
 
 string DailyEquityKey()
 {
    MqlDateTime dt;
    TimeToStruct(TimeCurrent(), dt);
-   return StringFormat("SYGNA_D_%I64d_%04d%02d%02d",
-      AccountInfoInteger(ACCOUNT_LOGIN), dt.year, dt.mon, dt.day);
+   return StringFormat("SYGNA_D_%I64d_%u_%04d%02d%02d",
+      AccountInfoInteger(ACCOUNT_LOGIN), DailyServerHash(),
+      dt.year, dt.mon, dt.day);
+}
+
+string DailyLockKey(const string baselineKey)
+{
+   return baselineKey + "_LOCK";
 }
 
 bool BuildDailyStartEquity(double &baseline)
@@ -70,6 +86,19 @@ bool BuildDailyStartEquity(double &baseline)
 bool EnsureDailyBaseline()
 {
    string key = DailyEquityKey();
+   if(key != g_dailyKey)
+   {
+      // A new broker-server date gets a new baseline and a fresh daily lock state.
+      g_dailyKey = key;
+      g_dayStartEquity = 0.0;
+      g_dailyBaselineReady = false;
+      g_dailyLossLocked = false;
+   }
+
+   string lockKey = DailyLockKey(key);
+   if(GlobalVariableCheck(lockKey) && GlobalVariableGet(lockKey) > 0.5)
+      g_dailyLossLocked = true;
+
    if(GlobalVariableCheck(key))
    {
       g_dayStartEquity = GlobalVariableGet(key);
@@ -100,8 +129,15 @@ bool EnsureDailyBaseline()
 
 bool DailyLossAllowsNewEntry()
 {
-   if(!g_dailyBaselineReady && !EnsureDailyBaseline())
+   // Re-evaluate the broker-server date on every gate call; never reuse yesterday's baseline.
+   if(!EnsureDailyBaseline())
       return false;
+
+   if(g_dailyLossLocked)
+   {
+      Print("SYGNA DAILY LOCK | persisted daily lock is active; no new entry.");
+      return false;
+   }
 
    double equity = AccountInfoDouble(ACCOUNT_EQUITY);
    double loss = MathMax(0.0, g_dayStartEquity - equity);
@@ -113,7 +149,17 @@ bool DailyLossAllowsNewEntry()
       return false;
    }
    if(loss >= limit)
+   {
       g_dailyLossLocked = true;
+      string lockKey = DailyLockKey(g_dailyKey);
+      if(GlobalVariableSet(lockKey, 1.0) == 0)
+      {
+         Print("SYGNA DAILY LOCK | cannot persist lock state; fail closed.");
+         GlobalVariablesFlush();
+         return false;
+      }
+      GlobalVariablesFlush();
+   }
 
    PrintFormat("SYGNA DAILY EQUITY GUARD | baseline=%.2f equity=%.2f loss=%.2f limit=%.2f (%.3f%%) | %s",
       g_dayStartEquity, equity, loss, limit, InpDailyLossPercent,
@@ -167,6 +213,12 @@ void OnTimer()
    if(dt.day_of_year != lastDayOfYear)
    {
       lastDayOfYear = dt.day_of_year;
+      if(!EnsureDailyBaseline())
+         Print("SYGNA DAILY LOCK | new-day baseline unavailable; entries remain blocked.");
+      else
+         PrintFormat("SYGNA DAILY LOCK | active broker day baseline=%.2f %s | lock=%s",
+            g_dayStartEquity,AccountInfoString(ACCOUNT_CURRENCY),
+            g_dailyLossLocked?"YES":"NO");
       PrintContractDiagnostics();
    }
 }
@@ -217,8 +269,10 @@ void PrintContractDiagnostics()
       adverse,buyLossOK?"OK":"FAIL",buyLoss,sellLossOK?"OK":"FAIL",sellLoss);
 
    double base=(InpReferenceBalanceUSD>0.0?InpReferenceBalanceUSD:AccountInfoDouble(ACCOUNT_BALANCE));
-   PrintFormat("SYGNA PROVISIONAL RISK | reference=%.2f USD | trade_cap=%.4f USD | daily_cap=%.4f USD | daily enforcement=ACTIVE",
-      base,base*InpRiskPercent/100.0,base*InpDailyLossPercent/100.0);
+   double dailyCap=(g_dailyBaselineReady?g_dayStartEquity*InpDailyLossPercent/100.0:0.0);
+   PrintFormat("SYGNA PROVISIONAL RISK | reference=%.2f USD | trade_cap=%.4f USD | day_start_equity=%.4f %s | daily_cap=%.4f %s | daily enforcement=ACTIVE",
+      base,base*InpRiskPercent/100.0,g_dayStartEquity,AccountInfoString(ACCOUNT_CURRENCY),
+      dailyCap,AccountInfoString(ACCOUNT_CURRENCY));
    bool volumeOK=(vstep>0.0 && InpLots>=vmin && InpLots<=vmax &&
       MathAbs((InpLots-vmin)/vstep-MathRound((InpLots-vmin)/vstep))<0.000001);
    PrintFormat("SYGNA CHECKS | fixed_0.01_volume=%s | spread_ceiling=%s | BUY_margin=%s | SELL_margin=%s | BUY_profit_calc=%s | SELL_profit_calc=%s",
