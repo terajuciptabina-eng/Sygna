@@ -43,6 +43,25 @@ string DailyLockKey(const string baselineKey)
    return baselineKey + "_LOCK";
 }
 
+string SignalBarKey()
+{
+   return StringFormat("SYGNA_BAR_%I64d_%u_BTC_M15",
+      AccountInfoInteger(ACCOUNT_LOGIN), DailyServerHash());
+}
+
+bool PersistSignalBar(const datetime signalBar)
+{
+   string key = SignalBarKey();
+   if(GlobalVariableSet(key, (double)signalBar) == 0)
+   {
+      Print("SYGNA SIGNAL | cannot persist closed-bar timestamp; skip this evaluation.");
+      return false;
+   }
+   GlobalVariablesFlush();
+   lastSignalBar = signalBar;
+   return true;
+}
+
 bool BuildDailyStartEquity(double &baseline)
 {
    datetime now = TimeCurrent();
@@ -285,18 +304,27 @@ void PrintContractDiagnostics()
 void OnTick()
 {
    datetime closedSignalBar=iTime(InpSymbol,InpTimeframe,1);
-   if(closedSignalBar<=0 || closedSignalBar==lastSignalBar)
+   if(closedSignalBar<=0)
+      return;
+
+   // Persistent idempotency: an EA restart must not re-evaluate the same closed candle.
+   string barKey=SignalBarKey();
+   if(GlobalVariableCheck(barKey))
+   {
+      datetime persistedBar=(datetime)GlobalVariableGet(barKey);
+      if(closedSignalBar<=persistedBar)
+         return;
+   }
+   if(closedSignalBar<=lastSignalBar)
+      return;
+
+   // Persist before evaluation so restart/reconnect cannot duplicate this candle.
+   if(!PersistSignalBar(closedSignalBar))
       return;
 
    // Daily equity guard is account-wide and persistent across EA/terminal restarts.
    if(!DailyLossAllowsNewEntry())
-   {
-      lastSignalBar=closedSignalBar;
       return;
-   }
-
-   // Duplicate-bar protection is still in-memory only at this stage.
-   lastSignalBar=closedSignalBar;
    double base=(InpReferenceBalanceUSD>0.0?InpReferenceBalanceUSD:AccountInfoDouble(ACCOUNT_BALANCE));
    SygnaEvaluateBTCSignal(InpSymbol,InpTimeframe,InpLots,InpRiskPercent,base,InpMaxSpreadPoints);
 }
