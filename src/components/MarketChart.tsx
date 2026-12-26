@@ -39,12 +39,10 @@ export default function MarketChart({ candles, signal, market, interval }: Props
         { time: (last.time + step * 4) as Time, value: signal.targets[0] }
       ];
       forecastRef.current.setData(points);
-      if (signal.direction !== "WAIT") {
-        priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.entryLow, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY LOW" }));
-        priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.entryHigh, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY HIGH" }));
-        priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.stopLoss, color: "#f16d79", lineStyle: LineStyle.Dashed, title: "STOP" }));
-        signal.targets.forEach((price, i) => { if (candleRef.current) priceLinesRef.current.push(candleRef.current.createPriceLine({ price, color: "#2dd4a7", lineStyle: LineStyle.Dashed, title: `TP${i + 1}` })); });
-      }
+      priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.entryLow, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY LOW" }));
+      priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.entryHigh, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY HIGH" }));
+      priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.stopLoss, color: "#f16d79", lineStyle: LineStyle.Dashed, title: "STOP" }));
+      signal.targets.forEach((price, i) => { if (candleRef.current) priceLinesRef.current.push(candleRef.current.createPriceLine({ price, color: "#2dd4a7", lineStyle: LineStyle.Dashed, title: `TP${i + 1}` })); });
     } else forecastRef.current?.setData([]);
     chartRef.current?.timeScale().fitContent();
   }, [candles, signal, market, interval]);
