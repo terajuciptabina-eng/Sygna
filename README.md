@@ -1,13 +1,28 @@
-# SYGNA — JustMarkets MT5 Market Intelligence
+# SYGNA — BTCUSD.s Auto Trading Research
 
-Personal market analysis for BTC and Gold using **JustMarkets MT5 only**.
+SYGNA's current MT5 execution-development scope is restricted to **BTCUSD.s on M15** at JustMarkets-Live6. The intended account reference is USD 180, with fixed volume **0.01 lot** and BUY/SELL signal evaluation.
 
-Symbols confirmed from the user's MT5 Quotes screen: `BTCUSD.s` and `XAUUSD.s`. Broker server: `JustMarkets-Live6`.
+## Current verified implementation boundary
 
-The MT5 Expert Advisor sends closed OHLCV candles to Cloudflare Worker and D1. No Binance feed, synthetic price, or external market data is used. The EA is data-only and does not place orders.
+- `mt5/SygnaBTCTrader.mq5` is a **signal/diagnostics-only EA**.
+- `mt5/SygnaBTCSignal.mqh` calculates EMA20/EMA50, RSI14, ATR14, demand/supply zones, entry/SL/TP levels and uses `OrderCalcProfit()` for an estimated stop-loss amount.
+- The EA currently contains **no order-submission call**. `InpEnableLiveTrading=false` remains the safety default.
+- No historical MT5 backtest or forward-test result is claimed by this repository state.
 
-Technical baseline: EMA 20/50, RSI(14), ATR(14), entry zone, stop loss and illustrative 1R/2R/3R targets. The score is a setup heuristic, not win probability or trained AI. Backtest with realistic spread/slippage and forward test before real-money use.
+The web dashboard and its legacy market-data bridge may have broader historical instrument support. That does not authorize the BTC execution EA to trade any symbol other than BTCUSD.s.
 
-Attach one EA instance to each chart (`BTCUSD.s` and `XAUUSD.s`), select M15/H1/H4/D1, configure Worker endpoint and secret, and allow the Worker hostname in MT5 WebRequest settings. Dashboard timeframe must match EA timeframe.
+## Non-negotiable execution constraints
 
-Deploy Cloudflare Pages and Worker as described in DEPLOYMENT.md. No Vercel.
+1. Symbol must equal `BTCUSD.s`; timeframe must equal `PERIOD_M15`.
+2. Fixed volume remains `0.01` unless the owner explicitly changes it.
+3. At most one open BTCUSD.s position is permitted for the EA/account policy.
+4. One entry attempt at most per closed signal candle; an EA restart must not bypass the guard.
+5. No entry when the daily equity-loss lock is active.
+6. No entry unless spread, stop distance, tick/volume constraints, margin and calculated stop-loss risk all pass.
+7. Risk calculations must use broker-side `OrderCalcProfit()` in account currency. A failed calculation means reject.
+8. No automatic re-entry after a stop-out or daily lock.
+9. Live execution must remain disabled until explicit owner approval after independent compile, backtest, forward test and safety review.
+
+## Current development sequence
+
+See [MT5 BTC execution test plan](mt5/BTC-EXECUTION-TEST-PLAN.md). Keep the diagnostic EA and the execution candidate distinct until all tests pass. Never treat synthetic browser feed or paper-trading UI output as MT5 backtest evidence.
