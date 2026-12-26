@@ -47,6 +47,8 @@ const required = [
   [/if\(closedSignalBar<=persistedBar\)/, "persisted signal bar must block duplicate evaluation"],
   [/SygnaEvaluateBTCSignal\(InpSymbol,InpTimeframe,InpLots/, "signal evaluator call missing"],
   [/OrderCalcProfit\(/, "broker-side risk calculation missing"],
+  [/invalid indicator\\/price data; fail closed/, "MQL signal engine must reject invalid indicator values"],
+  [/SYGNA TRADE ELIGIBILITY/, "signal must explicitly report whether preflight checks pass"],
 ];
 
 for (const [pattern, message] of required) {
