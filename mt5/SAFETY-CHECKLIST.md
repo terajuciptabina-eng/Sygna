@@ -21,7 +21,7 @@ Status date: 2026-12-27
 - [x] Persistent daily start-of-day equity baseline, broker-server-day rollover and persisted equity-loss lock (feature branch; terminal testing pending).
 - [x] Daily baseline and triggered lock persisted in MT5 terminal Global Variables, keyed by account + broker-server hash + server date; restart/reconnect/day-rollover test still pending.
 - [ ] One-position account-wide BTCUSD.s guard.
-- [ ] Duplicate signal-bar idempotency persisted before order request.
+- [x] Closed signal-bar timestamp persisted before signal evaluation; order-attempt idempotency remains a separate future execution gate.
 - [ ] Stop/TP tick normalization and broker stop/freeze distance validation.
 - [ ] Margin reserve threshold and post-request execution reconciliation.
 - [ ] Order lifecycle and partial-fill/requote/error handling.
