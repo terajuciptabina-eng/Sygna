@@ -89,8 +89,8 @@ assert.match(ea, /input bool InpEnableLiveTrading = false/,
   "runtime live execution request must remain false");
 assert.match(signal, /if\(!SYGNA_LIVE_EXECUTION_RELEASED\)/,
   "execution function must enforce the compile-time lock");
-assert.match(signal, /if\(!liveRequested\)/,
-  "execution function must enforce runtime permission");
+assert.match(signal, /if\(tradeEligible && liveRequested\)/,
+  "signal caller must require explicit runtime permission before execution");
 assert.match(signal, /trade\.Buy\(/, "BUY execution path missing");
 assert.match(signal, /trade\.Sell\(/, "SELL execution path missing");
 assert.match(signal, /SygnaSaveAttempt\(symbol,bar\)/,
