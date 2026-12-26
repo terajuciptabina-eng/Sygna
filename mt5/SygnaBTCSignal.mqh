@@ -1,0 +1,65 @@
+#ifndef SYGNA_BTC_SIGNAL_MQH
+#define SYGNA_BTC_SIGNAL_MQH
+
+double SygnaEMA(const double &v[],int n,int p)
+{
+   if(n<=0) return 0.0;
+   double k=2.0/(p+1.0), e=v[0];
+   for(int i=1;i<n;i++) e=v[i]*k+e*(1.0-k);
+   return e;
+}
+double SygnaRSI(const double &v[],int n,int p)
+{
+   if(n<=p) return 50.0;
+   double g=0.0,l=0.0;
+   for(int i=n-p;i<n;i++){double d=v[i]-v[i-1];if(d>0)g+=d;else l-=d;}
+   if(l==0.0)return 100.0;
+   double rs=g/l;return 100.0-100.0/(1.0+rs);
+}
+double SygnaATR(const MqlRates &r[],int n,int p)
+{
+   if(n<2)return 0.0;
+   int first=MathMax(1,n-p);double sum=0.0;int used=0;
+   for(int i=first;i<n;i++)
+   {
+      double tr=MathMax(r[i].high-r[i].low,
+         MathMax(MathAbs(r[i].high-r[i-1].close),MathAbs(r[i].low-r[i-1].close)));
+      sum+=tr;used++;
+   }
+   return used>0?sum/used:0.0;
+}
+void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf)
+{
+   MqlRates raw[];ArraySetAsSeries(raw,true);
+   int n=CopyRates(symbol,tf,1,120,raw);
+   if(n<55){Print("SYGNA SIGNAL | insufficient candles ",n);return;}
+   MqlRates r[];double c[];ArrayResize(r,n);ArrayResize(c,n);
+   for(int i=0;i<n;i++){r[i]=raw[n-1-i];c[i]=r[i].close;}
+   double e20=SygnaEMA(c,n,20),e50=SygnaEMA(c,n,50);
+   double rsi=SygnaRSI(c,n,14),atr=SygnaATR(r,n,14),last=c[n-1];
+   if(atr<=0.0)atr=last*0.005;
+   bool bull=e20>e50&&last>e20,bear=e20<e50&&last<e20;
+   string side=bull&&rsi<72.0?"BUY":bear&&rsi>28.0?"SELL":"WAIT";
+   int start=MathMax(0,n-60);double lo=DBL_MAX,hi=-DBL_MAX,pl=0.0,ph=0.0;
+   for(int i=start;i<n;i++){lo=MathMin(lo,r[i].low);hi=MathMax(hi,r[i].high);}
+   for(int i=start+2;i<n-2;i++)
+   {
+      bool isH=r[i].high>r[i-1].high&&r[i].high>r[i-2].high&&r[i].high>=r[i+1].high&&r[i].high>=r[i+2].high;
+      bool isL=r[i].low<r[i-1].low&&r[i].low<r[i-2].low&&r[i].low<=r[i+1].low&&r[i].low<=r[i+2].low;
+      if(isL&&r[i].low<=last&&(pl==0.0||r[i].low>pl))pl=r[i].low;
+      if(isH&&r[i].high>=last&&(ph==0.0||r[i].high<ph))ph=r[i].high;
+   }
+   double db=pl>0.0?pl:lo,sb=ph>0.0?ph:hi,w=MathMax(atr*0.3,last*0.0001);
+   double dl=db-w*0.35,dh=db+w*0.65,slz=sb-w*0.65,sh=sb+w*0.35;
+   double el=last-atr*0.18,eh=last+atr*0.18,stop=last,sgn=0.0;
+   if(side=="BUY"){el=MathMax(dl,last-atr*0.35);stop=MathMin(dl,last-atr*1.35);sgn=1.0;}
+   if(side=="SELL"){eh=MathMin(sh,last+atr*0.35);stop=MathMax(sh,last+atr*1.35);sgn=-1.0;}
+   double risk=side=="BUY"?MathMax(0.0,eh-stop):side=="SELL"?MathMax(0.0,stop-el):0.0;
+   double step=MathMax(atr*1.35,risk/3.0),t1=last+sgn*step,t2=last+sgn*step*2.0,t3=last+sgn*step*3.0;
+   int d=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   PrintFormat("SYGNA M15 SIGNAL | %s | %s | heuristic score only; not win probability",TimeToString(r[n-1].time,TIME_DATE|TIME_MINUTES),side);
+   PrintFormat("SYGNA INDICATORS | EMA20=%.*f EMA50=%.*f RSI14=%.2f ATR14=%.*f",d,e20,d,e50,rsi,d,atr);
+   PrintFormat("SYGNA LEVELS | entry=%.*f..%.*f SL=%.*f TP1=%.*f TP2=%.*f TP3=%.*f",d,el,d,eh,d,stop,d,t1,d,t2,d,t3);
+   PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE ORDERS LOCKED",dl,dh,slz,sh);
+}
+#endif
