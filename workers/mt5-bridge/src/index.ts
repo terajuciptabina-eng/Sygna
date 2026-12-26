@@ -1,11 +1,11 @@
 interface Env { DB:D1Database; MT5_INGEST_TOKEN:string; ALLOWED_ORIGIN?:string }
 type Candle={symbol:string;timeframe:string;time:number;open:number;high:number;low:number;close:number;volume?:number};
-const SYMBOLS=new Set(["BTCUSD.s","XAUUSD.s"]);
-const TFS:Record<string,string>={"15m":"M15","1h":"H1","4h":"H4","1d":"D1","M15":"M15","H1":"H1","H4":"H4","D1":"D1"};
+const SYMBOLS=new Set(["BTCUSD.s"]);
+const TFS:Record<string,string>={"15m":"M15","M15":"M15"};
 const allowedOrigins=new Set(["https://sygna.hellogomogie.com","https://sygna.pages.dev"]);
 const corsOrigin=(requestOrigin:string|null)=>requestOrigin&&allowedOrigins.has(requestOrigin)?requestOrigin:"https://sygna.hellogomogie.com";
 const json=(data:unknown,status=200,origin="https://sygna.hellogomogie.com")=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","access-control-allow-origin":origin,"vary":"Origin","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-sygna-token","cache-control":"no-store"}});
-const validCandle=(b:Candle)=>!!b&&SYMBOLS.has(b.symbol)&&["M15","H1","H4","D1"].includes(b.timeframe)&&Number.isInteger(b.time)&&[b.open,b.high,b.low,b.close,b.volume??0].every(Number.isFinite)&&b.open>0&&b.close>0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);
+const validCandle=(b:Candle)=>!!b&&SYMBOLS.has(b.symbol)&&["M15"].includes(b.timeframe)&&Number.isInteger(b.time)&&[b.open,b.high,b.low,b.close,b.volume??0].every(Number.isFinite)&&b.open>0&&b.close>0&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);
 export default {async fetch(req:Request,env:Env):Promise<Response>{
  const origin=corsOrigin(req.headers.get("Origin"));if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-sygna-token"}});
  const u=new URL(req.url);
@@ -27,7 +27,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const symbol=u.searchParams.get("symbol")||"",tf=TFS[u.searchParams.get("interval")||"15m"],n=Number(u.searchParams.get("limit")||300),limit=Number.isFinite(n)?Math.min(500,Math.max(1,Math.floor(n))):300;
   if(!SYMBOLS.has(symbol)||!tf)return json({error:"unsupported_symbol_or_timeframe"},400,origin);
   const q=await env.DB.prepare("SELECT candle_time AS time,open,high,low,close,volume FROM market_candles WHERE symbol=? AND timeframe=? ORDER BY candle_time DESC LIMIT ?").bind(symbol,tf,limit).all();
-  const candles=(q.results||[]).reverse(),newest=candles.length?Number(candles[candles.length-1].time):0,maxAge=({M15:1800,H1:7200,H4:18000,D1:172800} as Record<string,number>)[tf];
+  const candles=(q.results||[]).reverse(),newest=candles.length?Number(candles[candles.length-1].time):0,maxAge=1800;
   return json({symbol,timeframe:tf,candles,stale:!newest||Date.now()/1000-newest>maxAge},200,origin);
  }
  return json({error:"not_found"},404,origin);
