@@ -3,7 +3,7 @@ import { Activity, ArrowDownRight, ArrowUpRight, BrainCircuit, ChevronDown, Circ
 import MarketChart from "./components/MarketChart";
 import { buildSignal } from "./lib/indicators";
 import { fetchBtcCandles, fetchGoldCandles, marketLabel } from "./lib/market";
-import type { Candle, FeedState, Market, Signal as TradeSignal } from "./types";
+import type { Candle, FeedState, Market } from "./types";
 
 export default function App() {
   const [market, setMarket] = useState<Market>("BTCUSDT");
@@ -14,8 +14,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [interval, setInterval] = useState("15m");
   const signal = useMemo(() => buildSignal(market, candles), [market, candles]);
-  const price = candles.at(-1)?.close;
-  const previous = candles.at(-2)?.close;
+  const price = candles[candles.length - 1]?.close;
+  const previous = candles[candles.length - 2]?.close;
   const change = price && previous ? (price - previous) / previous * 100 : 0;
   const load = useCallback(async () => {
     setBusy(true); setError(""); setFeed("connecting");
