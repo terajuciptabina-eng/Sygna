@@ -10,7 +10,7 @@ input double InpLots = 0.01;
 input double InpReferenceBalanceUSD = 180.0; // fixed USD 180 risk reference
 input double InpRiskPercent = 0.25;        // provisional diagnostic threshold
 input double InpDailyLossPercent = 1.0;    // provisional daily equity-loss lock; owner approval still required
-input int InpMaxSpreadPoints = 0;          // 0 = diagnostic only; no spread ceiling configured
+input int InpMaxSpreadPoints = 500;        // observed JustMarkets BTCUSD.s M15 spread ceiling in points; recalibrate from forward data
 input bool InpEnableLiveTrading = false;   // retained safety lock; no order API exists here
 input ulong InpMagic = 27122601;
 
@@ -289,6 +289,12 @@ int OnInit()
    {
       Print("SYGNA cannot select ", InpSymbol, " error=", GetLastError());
       return INIT_FAILED;
+   }
+
+   if(InpMaxSpreadPoints <= 0)
+   {
+      Print("SYGNA BLOCKED: a positive maximum spread ceiling is required.");
+      return INIT_PARAMETERS_INCORRECT;
    }
 
    if(InpDailyLossPercent <= 0.0)
