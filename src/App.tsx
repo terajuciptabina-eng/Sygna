@@ -6,7 +6,7 @@ import { buildSignal } from "./lib/indicators";
 import { fetchMarketCandles, marketLabel } from "./lib/market";
 import type { Candle, FeedState, Market } from "./types";
 
-function makeDemoCandles(market: Market): Candle[] {
+function makeDemoCandles(): Candle[] {
   const base = 49377;
   const step = 5.2;
   return Array.from({ length: 120 }, (_, i) => {
@@ -59,9 +59,9 @@ export default function App() {
       setUpdated(Date.now());
     }, 3000);
     return () => window.clearInterval(timer);
-  }, [demoMode, market]);
+  }, [demoMode]);
   function startDemo() {
-    setCandles(makeDemoCandles(market));
+    setCandles(makeDemoCandles());
     setUpdated(Date.now());
     setFeed("demo");
     setDemoMode(true);
