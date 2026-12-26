@@ -6,9 +6,9 @@ import { buildSignal } from "./lib/indicators";
 import { fetchMarketCandles, marketLabel } from "./lib/market";
 import type { Candle, FeedState, Market } from "./types";
 
-function makeDemoCandles(market: Market): Candle[] {
-  const base = market === "BTCUSD" ? 49377 : 3632;
-  const step = market === "BTCUSD" ? 5.2 : 0.22;
+function makeDemoCandles(): Candle[] {
+  const base = 49377;
+  const step = 5.2;
   return Array.from({ length: 120 }, (_, i) => {
     const close = base - step * 80 + step * i + Math.sin(i * 0.7) * step * 2;
     const open = close - step * 0.35;
@@ -17,14 +17,14 @@ function makeDemoCandles(market: Market): Candle[] {
 }
 
 export default function App() {
-  const [market, setMarket] = useState<Market>("BTCUSD");
+  const market: Market = "BTCUSD";
   const [candles, setCandles] = useState<Candle[]>([]);
   const [feed, setFeed] = useState<FeedState>("connecting");
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
-  const [interval, setInterval] = useState("15m");
+  const interval = "15m";
   const signal = useMemo(() => buildSignal(market, candles), [market, candles]);
   const price = candles[candles.length - 1]?.close;
   const previous = candles[candles.length - 2]?.close;
@@ -51,7 +51,7 @@ export default function App() {
         if (!current.length) return current;
         const next = [...current];
         const last = next[next.length - 1];
-        const tick = (market === "BTCUSD" ? 2.4 : 0.11) * (Math.random() - 0.48);
+        const tick = 2.4 * (Math.random() - 0.48);
         const close = Math.max(0.01, last.close + tick);
         next[next.length - 1] = { ...last, high: Math.max(last.high, close), low: Math.min(last.low, close), close };
         return next;
@@ -59,15 +59,15 @@ export default function App() {
       setUpdated(Date.now());
     }, 3000);
     return () => window.clearInterval(timer);
-  }, [demoMode, market]);
+  }, [demoMode]);
   function startDemo() {
-    setCandles(makeDemoCandles(market));
+    setCandles(makeDemoCandles());
     setUpdated(Date.now());
     setFeed("demo");
     setDemoMode(true);
     setError("");
   }
-  const format = (n?: number) => n == null ? "—" : market === "BTCUSD" ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : n.toFixed(3);
+  const format = (n?: number) => n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const feedText = feed === "live" ? "LIVE MT5" : feed === "demo" ? "DEMO DATA" : feed === "connecting" ? "CONNECTING" : feed === "delayed" ? "DELAYED" : "OFFLINE";
   const directionClass = signal?.direction === "BUY" ? "positive" : signal?.direction === "SELL" ? "negative" : "neutral";
   return <main className="app-shell">
@@ -75,11 +75,10 @@ export default function App() {
       <a className="brand" href="#"><span className="brand-mark">S</span><span>SYGNA<small>MARKET INTELLIGENCE</small></span></a>
       <div className="topbar-right"><span className={`feed-pill ${feed}`}>{feed === "live" ? <Wifi size={13}/> : <WifiOff size={13}/>} {feedText}</span><span className="private-tag"><ShieldCheck size={13}/> PRIVATE WORKSPACE</span></div>
     </header>
-    <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> JUSTMARKETS MT5 MARKET INTELLIGENCE</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>Technical market analysis and scenario projections for Bitcoin and Gold.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.2.0 · PAPER TEST</strong></div></section>
+    <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> JUSTMARKETS MT5 MARKET INTELLIGENCE</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>BTCUSD.s market analysis and M15 scenario projections.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.2.0 · PAPER TEST</strong></div></section>
     <nav className="market-tabs" aria-label="Market selection">
-      <button className={market === "BTCUSD" ? "market-tab active" : "market-tab"} onClick={() => setMarket("BTCUSD")}><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTCUSD.s</small></span></button>
-      <button className={market === "XAUUSD" ? "market-tab active" : "market-tab"} onClick={() => setMarket("XAUUSD")}><span className="coin-icon gold">Au</span><span><b>GOLD</b><small>XAUUSD.s</small></span></button>
-      <div className="tab-spacer"/><label className="interval-select">TIMEFRAME <select value={interval} onChange={e => setInterval(e.target.value)}><option value="15m">15 MIN</option><option value="1h">1 HOUR</option><option value="4h">4 HOURS</option><option value="1d">1 DAY</option></select></label>
+      <div className="market-tab active" aria-label="Locked market BTCUSD.s"><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTCUSD.s</small></span></div>
+      <div className="tab-spacer"/><span className="interval-select">FIXED TIMEFRAME <strong>M15</strong></span>
       <button className="icon-button" onClick={() => void load()} disabled={busy} aria-label="Refresh market data"><RefreshCw size={16} className={busy ? "spin" : ""}/></button>
     </nav>
     {error && <div className="notice"><CircleHelp size={16}/><span>{error}</span><button onClick={() => void load()}>Retry</button></div>}
@@ -91,7 +90,7 @@ export default function App() {
     </section>
     <section className="content-grid">
       <article className="panel chart-panel"><div className="panel-heading"><div><div className="panel-kicker">PRICE ACTION / PROJECTION</div><h2>{marketLabel(market)}</h2></div><span className="chart-legend"><i className="legend-candle"/> Actual <i className="legend-projection"/> Scenario</span></div>
-        {candles.length ? <MarketChart candles={candles} signal={signal} market={market} interval={interval}/> : <div className="chart-empty"><Activity size={28}/><b>{feed === "offline" ? "MT5 market data unavailable" : "Waiting for MT5 market data"}</b><span>Attach SYGNA EA to BTCUSD.s and XAUUSD.s in desktop MT5.</span><button className="demo-button" onClick={startDemo}>START DEMO FEED · SIMULATED DATA</button></div>}
+        {candles.length ? <MarketChart candles={candles} signal={signal} market={market} interval={interval}/> : <div className="chart-empty"><Activity size={28}/><b>{feed === "offline" ? "MT5 market data unavailable" : "Waiting for MT5 market data"}</b><span>Attach the SYGNA BTC bridge to BTCUSD.s M15 in desktop MT5.</span><button className="demo-button" onClick={startDemo}>START DEMO FEED · SIMULATED DATA</button></div>}
         <div className="chart-foot"><span><i className="legend-candle"/> Closed MT5 OHLC candles</span><span><i className="legend-projection"/> Illustrative scenario path, not a guaranteed forecast</span></div>
       </article>
       <aside className="panel signal-panel"><div className="panel-heading"><div><div className="panel-kicker">SIGNAL ENGINE</div><h2>Trade setup</h2></div><Crosshair size={19}/></div>
@@ -123,7 +122,7 @@ export default function App() {
           <div><span>EMA 20 / EMA 50</span><b>{signal ? "Calculated" : "—"}</b></div>
           <div><span>RSI (14)</span><b>{candles.length >= 15 ? "Calculated" : "—"}</b></div>
           <div><span>ATR (14)</span><b>{candles.length >= 15 ? "Calculated" : "—"}</b></div>
-          <div><span>Timeframe</span><b>{interval.toUpperCase()}</b></div>
+          <div><span>Timeframe</span><b>M15</b></div>
         </div>
       </article>
       <article className="panel">
@@ -132,8 +131,7 @@ export default function App() {
           <Signal size={18}/>
         </div>
         <div className="feed-list">
-          <div><span><i className={market === "BTCUSD" && feed === "live" ? "status-dot live" : "status-dot"}/> JustMarkets MT5 · BTCUSD.s</span><b>{market === "BTCUSD" && feed === "live" ? "CONNECTED" : market === "BTCUSD" && feed === "demo" ? "DEMO" : "WAITING"}</b></div>
-          <div><span><i className={market === "XAUUSD" && feed === "live" ? "status-dot live" : "status-dot"}/> JustMarkets MT5 · XAUUSD.s</span><b>{market === "XAUUSD" && feed === "live" ? "CONNECTED" : market === "XAUUSD" && feed === "demo" ? "DEMO" : "WAITING"}</b></div>
+          <div><span><i className={feed === "live" ? "status-dot live" : "status-dot"}/> JustMarkets MT5 · BTCUSD.s · M15</span><b>{feed === "live" ? "CONNECTED" : feed === "demo" ? "DEMO" : "WAITING"}</b></div>
           <div><span><i className="status-dot"/> Paper trading / backtest</span><b>LOCAL PAPER MODE</b></div>
         </div>
       </article>

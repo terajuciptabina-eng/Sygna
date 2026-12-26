@@ -1,4 +1,4 @@
-export type Market = "BTCUSD" | "XAUUSD";
+export type Market = "BTCUSD";
 export type Candle = { time: number; open: number; high: number; low: number; close: number; volume?: number };
 export type PriceZone = { low: number; high: number; midpoint: number };
 export type Signal = {

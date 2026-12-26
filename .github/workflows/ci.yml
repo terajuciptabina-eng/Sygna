@@ -17,8 +17,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm install
+      - name: Report dependency advisories
+        run: npm audit --audit-level=moderate
       - run: npm run typecheck
+      - run: npm run validate:mql
       - run: npm run test
       - run: npm run build

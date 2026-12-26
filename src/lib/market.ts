@@ -1,6 +1,6 @@
 import type { Candle, Market } from "../types";
 const API = (import.meta.env.VITE_MARKET_API_BASE || "").replace(/\/$/, "");
-const SYMBOLS: Record<Market,string> = { BTCUSD:"BTCUSD.s", XAUUSD:"XAUUSD.s" };
+const SYMBOLS: Record<Market,string> = { BTCUSD:"BTCUSD.s" };
 export async function fetchMarketCandles(market:Market, interval="15m", limit=300):Promise<Candle[]> {
  if(!API) throw new Error("MT5 market bridge is not configured");
  const symbol=SYMBOLS[market];
@@ -11,4 +11,4 @@ export async function fetchMarketCandles(market:Market, interval="15m", limit=30
  if(p.stale) throw new Error(`MT5 ${symbol} feed is stale. Check desktop terminal and EA.`);
  return p.candles;
 }
-export function marketLabel(market:Market){return market==="BTCUSD"?"Bitcoin / USD · JustMarkets":"Gold / USD · JustMarkets";}
+export function marketLabel(_market:Market){return "Bitcoin / USD · JustMarkets";}

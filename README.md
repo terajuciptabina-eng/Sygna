@@ -5,11 +5,13 @@ SYGNA's current MT5 execution-development scope is restricted to **BTCUSD.s on M
 ## Current verified implementation boundary
 
 - `mt5/SygnaBTCTrader.mq5` is a **signal/diagnostics-only EA**.
+- `mt5/SygnaBTCBridge.mq5` transmits closed BTCUSD.s M15 candles to the Cloudflare bridge; it is data-only and never places orders.
 - `mt5/SygnaBTCSignal.mqh` calculates EMA20/EMA50, RSI14, ATR14, demand/supply zones, entry/SL/TP levels and uses `OrderCalcProfit()` for an estimated stop-loss amount.
 - The EA currently contains **no order-submission call**. `InpEnableLiveTrading=false` remains the safety default.
+- The browser paper desk uses the same USD 180 reference, fixed 0.01 lot and provisional USD 0.45 stop-risk cap; it is virtual only.
 - No historical MT5 backtest or forward-test result is claimed by this repository state.
 
-The web dashboard and its legacy market-data bridge may have broader historical instrument support. That does not authorize the BTC execution EA to trade any symbol other than BTCUSD.s.
+The dashboard, MT5 data bridge and diagnostic EA are all locked to BTCUSD.s M15. Gold and other symbols/timeframes are excluded from this project scope.
 
 ## Non-negotiable execution constraints
 

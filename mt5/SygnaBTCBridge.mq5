@@ -1,14 +1,14 @@
 #property strict
 #property version "1.20"
-#property description "SYGNA JustMarkets MT5 candle bridge for BTCUSD.s and XAUUSD.s. Data only."
+#property description "SYGNA JustMarkets BTCUSD.s M15 candle bridge. Data only."
 input string SygnaEndpoint="https://sygna-mt5-bridge.terajuciptabina.workers.dev/api/mt5/candles";
 input string SygnaToken="SET_YOUR_WORKER_SECRET";
-input string SygnaSymbol="";
+input string SygnaSymbol="BTCUSD.s";
 input ENUM_TIMEFRAMES SygnaTimeframe=PERIOD_M15;
 input int SendEverySeconds=15;
 input int InitialHistoryCandles=120;
 datetime lastSentBar=0;
-string ActiveSymbol(){return SygnaSymbol==""?_Symbol:SygnaSymbol;}
+string ActiveSymbol(){return SygnaSymbol;}
 string Tf(){if(SygnaTimeframe==PERIOD_M15)return "M15";if(SygnaTimeframe==PERIOD_H1)return "H1";if(SygnaTimeframe==PERIOD_H4)return "H4";if(SygnaTimeframe==PERIOD_D1)return "D1";return "";}
 string CandleJson(MqlRates &b){return StringFormat("{\"symbol\":\"%s\",\"timeframe\":\"%s\",\"time\":%I64d,\"open\":%.8f,\"high\":%.8f,\"low\":%.8f,\"close\":%.8f,\"volume\":%I64d}",ActiveSymbol(),Tf(),(long)b.time,b.open,b.high,b.low,b.close,(long)b.tick_volume);}
 bool PostPayload(string body,string label){
@@ -19,8 +19,10 @@ bool PostPayload(string body,string label){
  Print("SYGNA HTTP=",status," MT5 error=",GetLastError()," response=",CharArrayToString(result));return false;
 }
 int OnInit(){
+ if(AccountInfoString(ACCOUNT_SERVER)!="JustMarkets-Live6"||AccountInfoString(ACCOUNT_CURRENCY)!="USD"){Print("SYGNA bridge blocked: requires JustMarkets-Live6 USD account.");return INIT_FAILED;}
  string s=ActiveSymbol();
- if((s!="BTCUSD.s"&&s!="XAUUSD.s")||Tf()==""){Print("SYGNA unsupported symbol/timeframe: ",s," ",Tf());return INIT_PARAMETERS_INCORRECT;}
+ if(s!="BTCUSD.s"||SygnaTimeframe!=PERIOD_M15||Tf()!="M15"){Print("SYGNA unsupported symbol/timeframe: ",s," ",Tf());return INIT_PARAMETERS_INCORRECT;}
+ if(SygnaToken==""||SygnaToken=="SET_YOUR_WORKER_SECRET"){Print("SYGNA bridge blocked: configure the Worker ingest token in EA inputs.");return INIT_PARAMETERS_INCORRECT;}
  if(!SymbolSelect(s,true))return INIT_FAILED;
  EventSetTimer(MathMax(10,SendEverySeconds));Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; no orders.");return INIT_SUCCEEDED;
 }

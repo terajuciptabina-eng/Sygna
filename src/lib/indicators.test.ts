@@ -6,6 +6,7 @@ const candles: Candle[] = closes.map((close, i) => ({ time: i * 900, open: close
 describe("technical indicators", () => {
   it("calculates an EMA series with the same length as input", () => { expect(ema(closes, 20)).toHaveLength(closes.length); });
   it("returns 100 for a strictly rising RSI series", () => { expect(rsi(closes)).toBe(100); });
+  it("returns neutral RSI for a flat market", () => { expect(rsi(Array(20).fill(100))).toBe(50); });
   it("calculates a positive ATR", () => { expect(atr(candles)).toBeGreaterThan(0); });
   it("builds bounded supply and demand zones and ordered trade levels", async () => {
     const { buildSignal } = await import("./indicators");
