@@ -6,7 +6,7 @@
 input string InpSymbol = "BTCUSD.s";
 input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
 input double InpLots = 0.01;
-input double InpReferenceBalanceUSD = 0.0; // 0 = use current MT5 account balance
+input double InpReferenceBalanceUSD = 180.0; // fixed USD 180 risk reference
 input double InpRiskPercent = 0.25;        // provisional diagnostic threshold
 input double InpDailyLossPercent = 1.0;    // provisional daily equity-loss lock; owner approval still required
 input int InpMaxSpreadPoints = 0;          // 0 = diagnostic only; no spread ceiling configured
@@ -188,6 +188,18 @@ bool DailyLossAllowsNewEntry()
 
 int OnInit()
 {
+   if(AccountInfoString(ACCOUNT_SERVER) != "JustMarkets-Live6")
+   {
+      Print("SYGNA BLOCKED: broker server must be JustMarkets-Live6; current=",
+         AccountInfoString(ACCOUNT_SERVER));
+      return INIT_FAILED;
+   }
+   if(AccountInfoString(ACCOUNT_CURRENCY) != "USD")
+   {
+      Print("SYGNA BLOCKED: account currency must be USD; current=",
+         AccountInfoString(ACCOUNT_CURRENCY));
+      return INIT_FAILED;
+   }
    if(InpSymbol != "BTCUSD.s" || InpTimeframe != PERIOD_M15)
    {
       Print("SYGNA BLOCKED: EA scope is BTCUSD.s / M15 only.");
