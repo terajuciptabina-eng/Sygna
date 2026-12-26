@@ -1,53 +1,13 @@
-# SYGNA — AI-assisted Market Intelligence
+# SYGNA — JustMarkets MT5 Market Intelligence
 
-Personal-use market analysis for **BTC/USDT** and **XAU/USD**. Signals only; no order execution.
+Personal market analysis for BTC and Gold using **JustMarkets MT5 only**.
 
-## Current foundation
+Symbols confirmed from the user's MT5 Quotes screen: `BTCUSD.s` and `XAUUSD.s`. Broker server: `JustMarkets-Live6`.
 
-- React + TypeScript + Vite dashboard.
-- Public Binance REST candles and WebSocket updates for BTC/USDT.
-- Technical baseline: EMA 20/50, RSI(14), ATR(14).
-- Entry zone, structural volatility stop and 1R/2R/3R illustrative targets.
-- Candlestick chart with a clearly labelled illustrative scenario path.
-- Gold feed intentionally stays unavailable until a real MT5 broker bridge is configured.
-- No paid market-data API, no Vercel.
+The MT5 Expert Advisor sends closed OHLCV candles to Cloudflare Worker and D1. No Binance feed, synthetic price, or external market data is used. The EA is data-only and does not place orders.
 
-## Important model limitation
+Technical baseline: EMA 20/50, RSI(14), ATR(14), entry zone, stop loss and illustrative 1R/2R/3R targets. The score is a setup heuristic, not win probability or trained AI. Backtest with realistic spread/slippage and forward test before real-money use.
 
-The current signal engine is a transparent **rule-based technical baseline**, not a trained predictive AI model. The score is a setup-quality heuristic, not a probability of winning. The projected chart path is illustrative and must not be interpreted as a guaranteed forecast. Do not use signals with real funds until the strategy has been tested with realistic spread, slippage, fees, out-of-sample data and forward testing.
+Attach one EA instance to each chart (`BTCUSD.s` and `XAUUSD.s`), select M15/H1/H4/D1, configure Worker endpoint and secret, and allow the Worker hostname in MT5 WebRequest settings. Dashboard timeframe must match EA timeframe.
 
-## Local development
-
-Requirements: Node.js 20+ and npm.
-
-```bash
-npm install
-npm run dev
-npm run typecheck
-npm run test
-npm run build
-```
-
-## Data sources
-
-### Bitcoin
-Uses Binance public endpoints:
-- REST: `https://api.binance.com/api/v3/klines`
-- WebSocket: `wss://stream.binance.com:9443/ws/btcusdt@kline_15m`
-
-Binance availability, geographic restrictions, rate limits and service terms apply.
-
-### Gold
-Gold requires the user's MT5 broker's XAUUSD feed. No synthetic or third-party substitute is presented as live data. The bridge is not yet configured in this foundation.
-
-## Deployment
-
-Recommended: Cloudflare Pages connected to this GitHub repository. Build command: `npm ci && npm run build`; output directory: `dist`. This does not require Vercel.
-
-If using GitHub Actions, configure Cloudflare credentials as repository secrets only after choosing the Cloudflare account/project. Never commit API tokens.
-
-## Security and privacy
-
-- Do not put broker credentials, MT5 bridge tokens or private keys in frontend `VITE_*` variables.
-- Do not expose a write-enabled MT5 bridge without authentication and rate limiting.
-- The current dashboard does not place trades or request exchange credentials.
+Deploy Cloudflare Pages and Worker as described in DEPLOYMENT.md. No Vercel.
