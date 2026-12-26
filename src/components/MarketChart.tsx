@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { createChart, ColorType, CrosshairMode, LineStyle, type IChartApi, type ISeriesApi, type CandlestickData, type LineData, type Time } from "lightweight-charts";
 import type { Candle, Signal } from "../types";
-type Props = { candles: Candle[]; signal: Signal | null; market: string };
-export default function MarketChart({ candles, signal, market }: Props) {
+type Props = { candles: Candle[]; signal: Signal | null; market: string; interval: string };
+export default function MarketChart({ candles, signal, market, interval }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -25,7 +25,7 @@ export default function MarketChart({ candles, signal, market }: Props) {
     if (!candleRef.current || !candles.length) return;
     const data: CandlestickData<Time>[] = candles.map(c => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close }));
     candleRef.current.setData(data);\n    priceLinesRef.current.forEach(line => candleRef.current?.removePriceLine(line));\n    priceLinesRef.current = [];
-    if (signal && forecastRef.current) {
+    if (signal && signal.direction !== "WAIT" && forecastRef.current) {
       const last = candles[candles.length - 1], step = 900;
       const direction = signal.direction === "BUY" ? 1 : signal.direction === "SELL" ? -1 : 0;
       const points: LineData<Time>[] = [
@@ -43,6 +43,6 @@ export default function MarketChart({ candles, signal, market }: Props) {
       }
     } else forecastRef.current?.setData([]);
     chartRef.current?.timeScale().fitContent();
-  }, [candles, signal, market]);
+  }, [candles, signal, market, interval]);
   return <div className="chart-host" ref={host} aria-label={`${market} candlestick chart with illustrative scenario projection`} />;
 }
