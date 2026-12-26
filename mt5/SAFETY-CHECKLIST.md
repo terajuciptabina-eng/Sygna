@@ -25,9 +25,9 @@ Status date: 2026-12-27
 - [x] Daily baseline and triggered lock persisted in MT5 terminal Global Variables, keyed by account + broker-server hash + server date; restart/reconnect/day-rollover test still pending.
 - [x] Signal preflight counts all account BTCUSD.s positions and blocks eligibility when any position is open; execution-time recheck remains mandatory.
 - [x] Closed signal-bar timestamp persisted before signal evaluation; order-attempt idempotency remains a separate future execution gate.
-- [x] Signal preflight normalizes SL/TP1-TP3 to tick size and checks SL and TP1 against broker stops/freeze levels; execution-time validation remains mandatory.
+- [x] Signal preflight normalizes SL/TP1-TP3 to tick size and checks SL and TP1 against broker stops/freeze levels.\n- [x] Locked CTrade market-order path rechecks quote age, spread, volume, SL/TP, stops/freeze, exact stop-loss cash risk, margin, trade mode and account-wide BTC exposure before a request.\n- [x] Per-candle execution-attempt marker is persisted before any order request; ambiguous results are never auto-retried.\n- [x] Execution path requires both a compile-time release macro and runtime input; compile-time macro remains false and runtime input remains false.
 - [ ] Margin reserve threshold and post-request execution reconciliation.
-- [ ] Order lifecycle and partial-fill/requote/error handling.
+- [ ] MetaEditor compile and broker validation of the new CTrade order path.\n- [ ] Verify full-fill retcodes and resulting broker-side position, SL and TP.\n- [ ] Exercise partial fill, requote, market closed, price changed, no money, invalid stops, timeout and disconnect paths. Current implementation fails closed and requires manual reconciliation for ambiguous/partial outcomes.
 
 ## Test evidence
 - [x] GitHub source reviewed.
@@ -38,7 +38,7 @@ Status date: 2026-12-27
 - [ ] Historical BTCUSD.s M15 Strategy Tester report.
 - [ ] Demo forward-test journal and broker history reconciliation.
 - [ ] Independent security review.
-- [ ] Explicit owner live authorization.
+- [ ] Explicit owner live authorization after review of all evidence.
 
 ## Mandatory rejection conditions
 Reject all new entries on any of the following:
