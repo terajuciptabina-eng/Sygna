@@ -29,6 +29,16 @@ double SygnaATR(const MqlRates &r[],int n,int p)
    }
    return used>0?sum/used:0.0;
 }
+double SygnaNormalizePrice(const string symbol,const double price,const bool roundUp)
+{
+   double tickSize=SymbolInfoDouble(symbol,SYMBOL_TRADE_TICK_SIZE);
+   int digits=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
+   if(tickSize<=0.0) return 0.0;
+   double units=price/tickSize;
+   double normalized=(roundUp?MathCeil(units):MathFloor(units))*tickSize;
+   return NormalizeDouble(normalized,digits);
+}
+
 void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const double lots,const double riskPercent,const double riskBalance,const int maxSpreadPoints)
 {
    MqlRates raw[];ArraySetAsSeries(raw,true);
@@ -60,8 +70,12 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    double el=last-atr*0.18,eh=last+atr*0.18,stop=last,sgn=0.0;
    if(side=="BUY"){el=MathMax(dl,last-atr*0.35);stop=MathMin(dl,last-atr*1.35);sgn=1.0;}
    if(side=="SELL"){eh=MathMin(sh,last+atr*0.35);stop=MathMax(sh,last+atr*1.35);sgn=-1.0;}
+   if(side=="BUY") stop=SygnaNormalizePrice(symbol,stop,false);
+   if(side=="SELL") stop=SygnaNormalizePrice(symbol,stop,true);
    double risk=side=="BUY"?MathMax(0.0,eh-stop):side=="SELL"?MathMax(0.0,stop-el):0.0;
    double step=MathMax(atr*1.35,risk/3.0),t1=last+sgn*step,t2=last+sgn*step*2.0,t3=last+sgn*step*3.0;
+   if(side=="BUY"){t1=SygnaNormalizePrice(symbol,t1,false);t2=SygnaNormalizePrice(symbol,t2,false);t3=SygnaNormalizePrice(symbol,t3,false);}
+   if(side=="SELL"){t1=SygnaNormalizePrice(symbol,t1,true);t2=SygnaNormalizePrice(symbol,t2,true);t3=SygnaNormalizePrice(symbol,t3,true);}
    int d=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
    PrintFormat("SYGNA M15 SIGNAL | %s | %s | heuristic score only; not win probability",TimeToString(r[n-1].time,TIME_DATE|TIME_MINUTES),side);
    PrintFormat("SYGNA INDICATORS | EMA20=%.*f EMA50=%.*f RSI14=%.2f ATR14=%.*f",d,e20,d,e50,rsi,d,atr);
@@ -104,8 +118,27 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    }
    bool exposureOK=(existingPositions==0);
    bool quoteOK=(liveAsk>0.0 && liveBid>0.0 && liveAsk>=liveBid);
+   double pointSize=SymbolInfoDouble(symbol,SYMBOL_POINT);
+   long stopsLevel=SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL);
+   long freezeLevel=SymbolInfoInteger(symbol,SYMBOL_TRADE_FREEZE_LEVEL);
+   double minimumStopPoints=(double)MathMax(stopsLevel,freezeLevel);
+   double stopDistancePoints=0.0;
+   bool stopSideOK=false,tpSideOK=false;
+   if(side=="BUY" && pointSize>0.0)
+   {
+      stopDistancePoints=(liveBid-stop)/pointSize;
+      stopSideOK=(stop>0.0 && stop<liveBid && stopDistancePoints>=minimumStopPoints);
+      tpSideOK=(t1>liveAsk);
+   }
+   if(side=="SELL" && pointSize>0.0)
+   {
+      stopDistancePoints=(stop-liveAsk)/pointSize;
+      stopSideOK=(stop>liveAsk && stopDistancePoints>=minimumStopPoints);
+      tpSideOK=(t1<liveBid);
+   }
+   bool stopsOK=(side!="WAIT" && stopSideOK && tpSideOK);
    bool tradeEligible=(side!="WAIT" && spreadOK && riskWithinBudget &&
-      marginOK && volumeOK && tradeModeOK && exposureOK && quoteOK);
+      marginOK && volumeOK && tradeModeOK && exposureOK && quoteOK && stopsOK);
    if(side=="WAIT")
       Print("SYGNA RISK CHECK | WAIT signal; no trade evaluation.");
    else if(!spreadOK)
@@ -116,9 +149,9 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
       PrintFormat("SYGNA RISK CHECK | stop_loss_estimate=%.2f USD | budget=%.2f USD | spread=%d/%d points | margin=%.2f | result=%s",
          MathAbs(estimatedLoss),riskBudget,spreadPoints,maxSpreadPoints,requiredMargin,
          riskWithinBudget?"WITHIN BUDGET":"REJECT");
-   PrintFormat("SYGNA PRE-FLIGHT | margin=%s volume=%s trade_mode=%s exposure=%s quote=%s open_BTC_positions=%d",
+   PrintFormat("SYGNA PRE-FLIGHT | margin=%s volume=%s trade_mode=%s exposure=%s quote=%s stops=%s stop_distance=%.1f min_stop_distance=%.1f open_BTC_positions=%d",
       marginOK?"PASS":"FAIL",volumeOK?"PASS":"FAIL",tradeModeOK?"PASS":"FAIL",
-      exposureOK?"PASS":"BLOCK",quoteOK?"PASS":"FAIL",existingPositions);
+      exposureOK?"PASS":"BLOCK",quoteOK?"PASS":"FAIL",stopsOK?"PASS":"FAIL",stopDistancePoints,minimumStopPoints,existingPositions);
    PrintFormat("SYGNA TRADE ELIGIBILITY | direction=%s | status=%s | live_orders=DISABLED",
       side,tradeEligible?"PASS":"BLOCKED");
    PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE ORDERS LOCKED",dl,dh,slz,sh);
