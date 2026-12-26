@@ -9,8 +9,8 @@ type PaperTrade = {
   status: "OPEN" | "CLOSED"; closeReason?: "MANUAL" | "STOP_LOSS" | "TAKE_PROFIT";
 };
 type PaperState = { balance: number; trades: PaperTrade[] };
-const STORAGE_KEY = "sygna.paper.v1";
-const START_BALANCE = 10000;
+const STORAGE_KEY = "sygna.paper.v2";
+const START_BALANCE = 180;
 
 function loadState(): PaperState {
   if (typeof window === "undefined") return { balance: START_BALANCE, trades: [] };
@@ -26,7 +26,6 @@ function loadState(): PaperState {
 type Props = { market: Market; price?: number; signal: Signal | null; feedLive: boolean };
 export default function PaperTradingPanel({ market, price, signal, feedLive }: Props) {
   const [state, setState] = useState<PaperState>(loadState);
-  const [riskPct, setRiskPct] = useState(1);
   const [notice, setNotice] = useState("Paper account only. No broker orders are sent.");
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -67,10 +66,12 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
     }
     if (activeMarketTrades >= 1) { setNotice("One open paper position per market is allowed."); return; }
     if (price < signal.entryLow || price > signal.entryHigh) { setNotice("Entry blocked: current price is outside the signal entry zone."); return; }
-    const riskUsd = state.balance * riskPct / 100;
+    const quantity = 0.01;
     const stopDistance = Math.abs(price - signal.stopLoss);
+    const riskUsd = stopDistance * quantity;
+    const riskBudget = 180 * 0.0025;
     if (!Number.isFinite(stopDistance) || stopDistance <= 0 || riskUsd <= 0) { setNotice("Trade blocked: invalid risk or stop distance."); return; }
-    const quantity = riskUsd / stopDistance;
+    if (riskUsd > riskBudget) { setNotice(`Trade blocked: estimated stop loss ${riskUsd.toFixed(2)} exceeds the provisional ${riskBudget.toFixed(2)} per-trade cap.`); return; }
     const trade: PaperTrade = {
       id: `P-${Date.now()}`, market, side: signal.direction, entry: price,
       stopLoss: signal.stopLoss, takeProfit: signal.targets[0], quantity, riskUsd,
@@ -93,7 +94,7 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
   function resetAccount() {
     setState({ balance: START_BALANCE, trades: [] });
     setConfirmReset(false);
-    setNotice("Paper account reset to $10,000. No real account was affected.");
+    setNotice("Paper account reset to $180.00. No real account was affected.");
   }
 
   return <section className="panel paper-panel">
@@ -105,7 +106,7 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
       <div><span>WIN RATE</span><b>{winRate.toFixed(1)}%</b></div>
     </div>
     <div className="paper-controls">
-      <label>RISK PER TRADE <select value={riskPct} onChange={e => setRiskPct(Number(e.target.value))}><option value={0.25}>0.25%</option><option value={0.5}>0.50%</option><option value={1}>1.00%</option></select></label>
+      <label>FIXED VOLUME <b>0.01 LOT</b></label>
       <button className="paper-open" onClick={openPaperTrade} disabled={!canOpen || activeMarketTrades >= 1}><Play size={14}/> OPEN PAPER {signal?.direction === "SELL" ? "SELL" : "BUY"}</button>
       <button className="paper-reset" onClick={() => setConfirmReset(true)}><RotateCcw size={14}/> RESET</button>
     </div>
@@ -115,6 +116,6 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
       {state.trades.slice(0, 12).map(t => <tr key={t.id}><td><b>{t.market}</b><small className={t.side === "BUY" ? "positive" : "negative"}>{t.side}</small></td><td>{t.entry.toFixed(t.market === "BTCUSD" ? 2 : 3)}</td><td>{t.stopLoss.toFixed(t.market === "BTCUSD" ? 2 : 3)} / {t.takeProfit.toFixed(t.market === "BTCUSD" ? 2 : 3)}</td><td>{t.quantity.toFixed(5)}</td><td><b className={t.status === "OPEN" ? "neutral" : (t.pnl || 0) >= 0 ? "positive" : "negative"}>{t.status === "OPEN" ? "OPEN" : `${(t.pnl || 0) >= 0 ? "+" : ""}$${(t.pnl || 0).toFixed(2)}`}</b><small>{t.status === "OPEN" ? "Waiting for price" : t.closeReason?.replace("_", " ")}</small></td><td>{t.status === "OPEN" && t.market === market ? <button className="paper-close" onClick={() => closeTrade(t)}><Square size={12}/> CLOSE</button> : "—"}</td></tr>)}
       {!state.trades.length && <tr><td colSpan={6} className="paper-empty">No paper trades yet. Wait for a valid MT5 signal to enable the open button.</td></tr>}
     </tbody></table></div>
-    <div className="paper-foot"><Wallet size={13}/> Virtual starting balance: $10,000 · Position sizing based on 1R stop distance · One open position per market · Local browser storage</div>
+    <div className="paper-foot"><Wallet size={13}/> Virtual reference balance: $180 · Fixed volume 0.01 lot · Provisional max stop risk $0.45 · One open BTC position · Local browser storage</div>
   </section>;
 }
