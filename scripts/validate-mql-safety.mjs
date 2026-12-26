@@ -36,6 +36,7 @@ const required = [
   [/positionTime < dayStart/, "overnight positions must not produce a guessed opening-equity baseline"],
   [/SygnaSymbol="BTCUSD\\.s"/, "data bridge must default to BTCUSD.s"],
   [/SygnaTimeframe!=PERIOD_M15/, "data bridge must reject non-M15 timeframe"],
+  [/SygnaToken=="SET_YOUR_WORKER_SECRET"/, "data bridge must reject placeholder ingest token"],
   [/const SYMBOLS=new Set\\(\\["BTCUSD\\.s"\\]\\)/, "worker must accept BTCUSD.s only"],
   [/\\["M15"\\]\\.includes\\(b\\.timeframe\\)/, "worker must accept M15 candles only"],
   [/BTCUSD\\.s market analysis and M15/, "dashboard must describe the locked BTC M15 scope"],
