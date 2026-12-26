@@ -19,6 +19,10 @@ const required = [
   [/input bool InpEnableLiveTrading = false/, "live trading must default OFF"],
   [/if\(InpSymbol != "BTCUSD\.s" \|\| InpTimeframe != PERIOD_M15\)/, "runtime scope lock missing"],
   [/if\(InpLots != 0\.01\)/, "fixed-lot runtime lock missing"],
+  [/InpReferenceBalanceUSD != 180\.0/, "reference balance must be fixed at USD 180"],
+  [/InpRiskPercent > 0\.25/, "per-trade risk cap cannot exceed provisional 0.25 percent"],
+  [/InpDailyLossPercent > 1\.0/, "daily loss cap cannot exceed provisional 1 percent"],
+  [/InpMaxSpreadPoints > 500/, "spread cap cannot exceed observed provisional ceiling"],
   [/GlobalVariableSet\(key, reconstructed\)/, "daily baseline persistence missing"],
   [/GlobalVariableSet\(lockKey, 1\.0\)/, "daily lock persistence missing"],
   [/DailyServerHash\(\)/, "broker server must be part of daily key"],
@@ -50,6 +54,9 @@ const required = [
   [/SygnaEvaluateBTCSignal\(InpSymbol,InpTimeframe,InpLots/, "signal evaluator call missing"],
   [/OrderCalcProfit\(/, "broker-side risk calculation missing"],
   [/invalid indicator.*price data; fail closed/, "MQL signal engine must reject invalid indicator values"],
+  [/OrderCalcMargin\(orderType,symbol,lots,marginPrice,requiredMargin\)/, "signal preflight must calculate required margin"],
+  [/existingPositions==0/, "account-wide one-position guard must be checked"],
+  [/marginOK && volumeOK && tradeModeOK && exposureOK && quoteOK/, "all preflight guards must be required for eligibility"],
   [/SYGNA TRADE ELIGIBILITY/, "signal must explicitly report whether preflight checks pass"],
 ];
 
