@@ -26,10 +26,10 @@
 
 ## Gate 1 — risk and daily equity lock
 
-- Daily baseline must be a persisted start-of-day equity snapshot, keyed by broker server, account login, symbol scope and broker trading date.
+- Daily baseline must be a persisted start-of-day equity snapshot, keyed by account login and broker trading date. Current implementation uses account login + server date; MT5 terminal Global Variables are local to that terminal.
 - Daily loss is measured from the baseline equity, not from current balance alone:
   `loss = max(0, day_start_equity - current_equity)`.
-- Lock new entries when loss reaches the configured daily limit. Also lock if baseline state is missing, stale, corrupt or cannot be persisted.
+- Lock new entries when loss reaches the configured daily limit. Also lock if baseline state is missing, stale, corrupt or cannot be persisted. Current implementation reconstructs the broker-server day's opening equity from current equity, today's deal P/L/commission/swap/fees and current floating P/L, then persists it as an MT5 terminal Global Variable.
 - A restart, chart reattach or terminal reconnect must not reset the day's loss baseline.
 - Closing/open-position P/L, commission and swap impact on equity must be reflected in the daily loss check.
 - A daily lock may block new entries; it must not automatically close an existing position unless a separately reviewed emergency-close policy is implemented.
@@ -95,7 +95,7 @@ The live switch remains false in source. No live activation is part of this bran
 | Repository/source audit | Completed | Main-branch files reviewed on 2026-12-27 |
 | MQL5 compilation | Not run | Requires MetaEditor / MT5 environment |
 | Broker contract check | Pending | Requires current target terminal output |
-| Daily loss lock | Not implemented | Must be code-reviewed and restart-tested |
+| Daily loss lock | Implemented in feature branch; not yet compiled/terminal-tested | Persistent MT5 Global Variable baseline; history-based opening-equity reconstruction; fail-closed if reconstruction/persistence fails |
 | Single-position guard | Not implemented | Must be code-reviewed with netting/hedging account mode |
 | Duplicate-bar persistence | Partial signal-bar in-memory gate only | Restart persistence not implemented |
 | SL/TP/margin/spread preflight | Partial diagnostics only | No order execution path |
