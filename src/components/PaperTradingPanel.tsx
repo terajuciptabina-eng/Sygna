@@ -66,6 +66,7 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
       return;
     }
     if (activeMarketTrades >= 1) { setNotice("One open paper position per market is allowed."); return; }
+    if (price < signal.entryLow || price > signal.entryHigh) { setNotice("Entry blocked: current price is outside the signal entry zone."); return; }
     const riskUsd = state.balance * riskPct / 100;
     const stopDistance = Math.abs(price - signal.stopLoss);
     if (!Number.isFinite(stopDistance) || stopDistance <= 0 || riskUsd <= 0) { setNotice("Trade blocked: invalid risk or stop distance."); return; }
