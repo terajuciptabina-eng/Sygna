@@ -11,7 +11,7 @@ Status date: 2026-12-27
 - [x] Volume fixed to 0.01; different input is rejected at initialization.
 - [x] Both BUY and SELL signals remain supported by the existing signal module.
 - [x] Live trading input default is false.
-- [x] No order-submission API is present in the diagnostic EA.
+- [x] The EA entrypoint contains no direct order-submission call; the included signal module contains a CTrade path protected by compile-time and runtime locks.
 - [ ] Remove/retire older multi-symbol bridge only after dashboard feed migration is separately verified; it is not used as the execution EA.
 
 ## Safety implementation status
@@ -26,8 +26,8 @@ Status date: 2026-12-27
 - [x] Signal preflight counts all account BTCUSD.s positions and blocks eligibility when any position is open; execution-time recheck remains mandatory.
 - [x] Closed signal-bar timestamp persisted before signal evaluation; order-attempt idempotency remains a separate future execution gate.
 - [x] Signal preflight normalizes SL/TP1-TP3 to tick size and checks SL and TP1 against broker stops/freeze levels.\n- [x] Locked CTrade market-order path rechecks quote age, spread, volume, SL/TP, stops/freeze, exact stop-loss cash risk, margin, trade mode and account-wide BTC exposure before a request.\n- [x] Per-candle execution-attempt marker is persisted before any order request; ambiguous results are never auto-retried.\n- [x] Execution path requires both a compile-time release macro and runtime input; compile-time macro remains false and runtime input remains false.
-- [ ] Margin reserve threshold and post-request execution reconciliation.
-- [ ] MetaEditor compile and broker validation of the new CTrade order path.\n- [ ] Verify full-fill retcodes and resulting broker-side position, SL and TP.\n- [ ] Exercise partial fill, requote, market closed, price changed, no money, invalid stops, timeout and disconnect paths. Current implementation fails closed and requires manual reconciliation for ambiguous/partial outcomes.
+- [ ] Define and enforce a separate free-margin reserve threshold.
+- [ ] MetaEditor compile and broker validation of the new CTrade order path.\n- [x] Source implements full-fill retcode checks and broker-side position/SL/TP verification; [ ] MetaEditor and broker runtime validation remain pending.\n- [ ] Exercise partial fill, requote, market closed, price changed, no money, invalid stops, timeout and disconnect paths. Current implementation fails closed and requires manual reconciliation for ambiguous/partial outcomes.
 
 ## Test evidence
 - [x] GitHub source reviewed.
