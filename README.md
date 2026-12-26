@@ -1,30 +1,31 @@
-# SYGNA — BTCUSD.s Auto Trading Research
+# SYGNA — BTCUSD.s Auto Trading
 
-SYGNA's current MT5 execution-development scope is restricted to **BTCUSD.s on M15** at JustMarkets-Live6. The intended account reference is USD 180, with fixed volume **0.01 lot** and BUY/SELL signal evaluation.
+SYGNA's MT5 scope is restricted to **BTCUSD.s on M15** at **JustMarkets-Live6**. The intended account reference is USD 180, fixed volume is **0.01 lot**, per-trade stop-risk ceiling is **USD 0.45**, daily equity-loss ceiling is **1.0%**, and maximum spread is **500 points**.
 
-## Current verified implementation boundary
+## Current implementation boundary
 
-- `mt5/SygnaBTCTrader.mq5` is a **signal/diagnostics-only EA**.
-- `mt5/SygnaBTCBridge.mq5` transmits closed BTCUSD.s M15 candles to the Cloudflare bridge; it is data-only and never places orders.
-- `mt5/SygnaBTCSignal.mqh` calculates EMA20/EMA50, RSI14, ATR14, demand/supply zones, entry/SL/TP levels and uses `OrderCalcProfit()` for an estimated stop-loss amount.
-- The EA currently contains **no order-submission call**. `InpEnableLiveTrading=false` remains the safety default.
-- The browser paper desk uses the same USD 180 reference, fixed 0.01 lot and provisional USD 0.45 stop-risk cap; it is virtual only.
-- No historical MT5 backtest or forward-test result is claimed by this repository state.
+- `mt5/SygnaBTCTrader.mq5` is the MT5 EA entrypoint and account/scope/daily-risk controller.
+- `mt5/SygnaBTCSignal.mqh` calculates EMA20/EMA50, RSI14, ATR14, demand/supply zones, entry/SL/TP levels and contains the BUY/SELL market-order execution path.
+- The execution path uses CTrade and submits SL/TP with the market request. It rechecks risk, margin, spread, quote age, broker trade mode, stops/freeze and account-wide BTC exposure; it also checks the broker retcode and resulting position protection.
+- Execution is still blocked by two independent source/runtime gates: `SYGNA_LIVE_EXECUTION_RELEASED=false` and `InpEnableLiveTrading=false`.
+- `mt5/SygnaBTCBridge.mq5` is data-only and never places orders.
+- GitHub CI validates the web application and static MQL source invariants. It is **not** an MQL5 compiler, broker execution test, or proof of profitability.
 
-The dashboard, MT5 data bridge and diagnostic EA are all locked to BTCUSD.s M15. Gold and other symbols/timeframes are excluded from this project scope.
-
-## Non-negotiable execution constraints
+## Fixed execution constraints
 
 1. Symbol must equal `BTCUSD.s`; timeframe must equal `PERIOD_M15`.
-2. Fixed volume remains `0.01` unless the owner explicitly changes it.
-3. At most one open BTCUSD.s position is permitted for the EA/account policy.
-4. One entry attempt at most per closed signal candle; an EA restart must not bypass the guard.
-5. No entry when the daily equity-loss lock is active.
-6. No entry unless spread, stop distance, tick/volume constraints, margin and calculated stop-loss risk all pass.
-7. Risk calculations must use broker-side `OrderCalcProfit()` in account currency. A failed calculation means reject.
-8. No automatic re-entry after a stop-out or daily lock.
-9. Live execution must remain disabled until explicit owner approval after independent compile, backtest, forward test and safety review.
+2. Broker server must equal `JustMarkets-Live6`; account currency must be USD.
+3. Fixed volume remains `0.01`.
+4. Per-trade stop-loss cash risk must not exceed USD 0.45 using broker-side `OrderCalcProfit()`.
+5. Daily equity-loss lock is 1.0% of reconstructed broker-day start equity.
+6. Spread must not exceed 500 points.
+7. At most one BTCUSD.s position is permitted account-wide.
+8. No new entry after an attempt has been recorded for that closed signal candle.
+9. Any unavailable calculation or unknown execution result fails closed; ambiguous outcomes are never auto-retried.
+10. No claim of profitable performance is made. Historical and demo forward tests have not been run at the owner's direction.
 
-## Current development sequence
+## Live readiness
 
-See [MT5 BTC execution test plan](mt5/BTC-EXECUTION-TEST-PLAN.md). Keep the diagnostic EA and the execution candidate distinct until all tests pass. Never treat synthetic browser feed or paper-trading UI output as MT5 backtest evidence.
+The order path is implemented but not yet released. Remaining blockers include exact-symbol broker verification of market fill plus attached SL/TP, terminal validation of daily-lock persistence and duplicate protection, handling of abnormal/ambiguous execution outcomes, and an explicit free-margin reserve policy. See [the operational safety checklist](mt5/SAFETY-CHECKLIST.md) and [the execution test plan](mt5/BTC-EXECUTION-TEST-PLAN.md).
+
+**Do not enable either live gate until the execution-safety blockers are closed.** Owner authorization is already recorded for BTCUSD.s M15; the remaining hold is technical, not a request for repeated authorization.
