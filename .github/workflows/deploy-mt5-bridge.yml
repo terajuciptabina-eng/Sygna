@@ -1,5 +1,11 @@
 name: Deploy SYGNA MT5 Bridge
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'workers/mt5-bridge/**'
+      - '.github/workflows/deploy-mt5-bridge.yml'
   workflow_dispatch:
 permissions:
   contents: read
