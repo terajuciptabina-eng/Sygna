@@ -60,6 +60,22 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf)
    PrintFormat("SYGNA M15 SIGNAL | %s | %s | heuristic score only; not win probability",TimeToString(r[n-1].time,TIME_DATE|TIME_MINUTES),side);
    PrintFormat("SYGNA INDICATORS | EMA20=%.*f EMA50=%.*f RSI14=%.2f ATR14=%.*f",d,e20,d,e50,rsi,d,atr);
    PrintFormat("SYGNA LEVELS | entry=%.*f..%.*f SL=%.*f TP1=%.*f TP2=%.*f TP3=%.*f",d,el,d,eh,d,stop,d,t1,d,t2,d,t3);
+   double liveAsk=SymbolInfoDouble(symbol,SYMBOL_ASK);
+   double liveBid=SymbolInfoDouble(symbol,SYMBOL_BID);
+   double riskBudget=AccountInfoDouble(ACCOUNT_BALANCE)*0.25/100.0;
+   double estimatedLoss=0.0;
+   bool riskCalcOK=false;
+   if(side=="BUY" && liveAsk>0.0 && stop<liveAsk)
+      riskCalcOK=OrderCalcProfit(ORDER_TYPE_BUY,symbol,0.01,liveAsk,stop,estimatedLoss);
+   else if(side=="SELL" && liveBid>0.0 && stop>liveBid)
+      riskCalcOK=OrderCalcProfit(ORDER_TYPE_SELL,symbol,0.01,liveBid,stop,estimatedLoss);
+   if(side=="WAIT")
+      Print("SYGNA RISK CHECK | WAIT signal; no trade evaluation.");
+   else if(!riskCalcOK)
+      Print("SYGNA RISK CHECK | CALCULATION FAILED; trade must be rejected.");
+   else
+      PrintFormat("SYGNA RISK CHECK | fixed_lot=0.01 | stop_loss_estimate=%.2f USD | provisional_budget=%.2f USD | result=%s",
+         MathAbs(estimatedLoss),riskBudget,(MathAbs(estimatedLoss)<=riskBudget?"WITHIN BUDGET":"REJECT - OVER BUDGET"));
    PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE ORDERS LOCKED",dl,dh,slz,sh);
 }
 #endif
