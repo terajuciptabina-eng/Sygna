@@ -28,23 +28,32 @@ export default function MarketChart({ candles, signal, market, interval }: Props
     candleRef.current.setData(data);
     priceLinesRef.current.forEach(line => candleRef.current?.removePriceLine(line));
     priceLinesRef.current = [];
-    if (signal && signal.direction !== "WAIT" && forecastRef.current) {
+    if (signal) {
       const last = candles[candles.length - 1];
-      const step = ({ "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400 } as Record<string, number>)[interval] ?? 900;
-      const direction = signal.direction === "BUY" ? 1 : signal.direction === "SELL" ? -1 : 0;
-      const points: LineData<Time>[] = [
-        { time: (last.time + step) as Time, value: last.close },
-        { time: (last.time + step * 2) as Time, value: last.close + direction * Math.abs(last.close - signal.stopLoss) * .35 },
-        { time: (last.time + step * 3) as Time, value: last.close + direction * Math.abs(last.close - signal.stopLoss) * .65 },
-        { time: (last.time + step * 4) as Time, value: signal.targets[0] }
-      ];
-      forecastRef.current.setData(points);
-      priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.entryLow, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY LOW" }));
-      priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.entryHigh, color: "#b59cff", lineStyle: LineStyle.Dotted, title: "ENTRY HIGH" }));
-      priceLinesRef.current.push(candleRef.current.createPriceLine({ price: signal.stopLoss, color: "#f16d79", lineStyle: LineStyle.Dashed, title: "STOP" }));
-      signal.targets.forEach((price, i) => { if (candleRef.current) priceLinesRef.current.push(candleRef.current.createPriceLine({ price, color: "#2dd4a7", lineStyle: LineStyle.Dashed, title: `TP${i + 1}` })); });
+      if (signal.direction !== "WAIT" && forecastRef.current) {
+        const step = ({ "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400 } as Record<string, number>)[interval] ?? 900;
+        const direction = signal.direction === "BUY" ? 1 : -1;
+        const points: LineData<Time>[] = [
+          { time: (last.time + step) as Time, value: last.close },
+          { time: (last.time + step * 2) as Time, value: last.close + direction * Math.abs(last.close - signal.stopLoss) * .35 },
+          { time: (last.time + step * 3) as Time, value: last.close + direction * Math.abs(last.close - signal.stopLoss) * .65 },
+          { time: (last.time + step * 4) as Time, value: signal.targets[0] }
+        ];
+        forecastRef.current.setData(points);
+      } else forecastRef.current?.setData([]);
+      const line=(price:number,color:string,title:string,style:LineStyle)=>priceLinesRef.current.push(candleRef.current!.createPriceLine({price,color,lineStyle:style,title}));
+      if(signal.demandZone){line(signal.demandZone.low,"#2dd4a7","DEMAND LOW",LineStyle.Dotted);line(signal.demandZone.high,"#2dd4a7","DEMAND HIGH",LineStyle.Dotted);}
+      if(signal.supplyZone){line(signal.supplyZone.low,"#f1b85b","SUPPLY LOW",LineStyle.Dotted);line(signal.supplyZone.high,"#f1b85b","SUPPLY HIGH",LineStyle.Dotted);}
+      if(signal.support!==null)line(signal.support,"#2dd4a7","SUPPORT",LineStyle.Dashed);
+      if(signal.resistance!==null)line(signal.resistance,"#f1b85b","RESISTANCE",LineStyle.Dashed);
+      if(signal.direction!=="WAIT"){
+        line(signal.entryLow,"#b59cff","ENTRY LOW",LineStyle.Dotted);
+        line(signal.entryHigh,"#b59cff","ENTRY HIGH",LineStyle.Dotted);
+        line(signal.stopLoss,"#f16d79","STOP LOSS",LineStyle.Dashed);
+        signal.targets.forEach((price,i)=>line(price,"#2dd4a7",`TP${i+1}`,LineStyle.Dashed));
+      }
     } else forecastRef.current?.setData([]);
     chartRef.current?.timeScale().fitContent();
   }, [candles, signal, market, interval]);
-  return <div className="chart-host" ref={host} aria-label={`${market} candlestick chart with illustrative scenario projection`} />;
+  return <div className="chart-host" ref={host} aria-label={`${market} candlestick chart with demand, supply, entry, stop-loss and take-profit levels`} />;
 }
