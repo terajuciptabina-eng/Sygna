@@ -11,6 +11,8 @@ const required = [
   [/AccountInfoString\(ACCOUNT_SERVER\) != "JustMarkets-Live6"/, "broker server must be JustMarkets-Live6"],
   [/AccountInfoString\(ACCOUNT_CURRENCY\) != "USD"/, "account currency must be USD"],
   [/input double InpLots = 0\.01/, "default lot must be 0.01"],
+  [/input int InpMaxSpreadPoints = 500/, "BTC spread ceiling must be configured"],
+  [/if\(InpMaxSpreadPoints <= 0\)/, "EA must fail closed without a spread ceiling"],
   [/input bool InpEnableLiveTrading = false/, "live trading must default OFF"],
   [/if\(InpSymbol != "BTCUSD\.s" \|\| InpTimeframe != PERIOD_M15\)/, "runtime scope lock missing"],
   [/if\(InpLots != 0\.01\)/, "fixed-lot runtime lock missing"],
