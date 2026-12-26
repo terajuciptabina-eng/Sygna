@@ -11,7 +11,7 @@ input double InpReferenceBalanceUSD = 180.0; // fixed USD 180 risk reference
 input double InpRiskPercent = 0.25;        // owner-approved temporary per-trade risk cap
 input double InpDailyLossPercent = 1.0;    // owner-approved daily equity-loss lock
 input int InpMaxSpreadPoints = 500;        // observed JustMarkets BTCUSD.s M15 spread ceiling in points; recalibrate from forward data
-input bool InpEnableLiveTrading = false;   // runtime request; compile-time release gate also required
+input bool InpEnableLiveTrading = true;   // runtime request; compile-time release gate also required
 input ulong InpMagic = 27122601;
 
 int lastDayOfYear = -1;
