@@ -1,0 +1,45 @@
+name: Deploy SYGNA MT5 Bridge
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/mt5-bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate required secrets and configure D1
+        env:
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: |
+          test -n "$D1_DATABASE_ID" || (echo "Missing D1_DATABASE_ID secret" && exit 1)
+          printf '%s' "$D1_DATABASE_ID" | grep -Eq '^[0-9a-fA-F-]{36}$' || (echo "D1_DATABASE_ID must be a UUID" && exit 1)
+          sed -i "s/REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID/$D1_DATABASE_ID/" wrangler.toml
+      - name: Apply D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/mt5-bridge
+          command: d1 migrations apply sygna-market-data --remote
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/mt5-bridge
+          command: deploy
+      - name: Set MT5 ingest token
+        env:
+          MT5_INGEST_TOKEN: ${{ secrets.MT5_INGEST_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$MT5_INGEST_TOKEN" || (echo "Missing MT5_INGEST_TOKEN secret" && exit 1)
+          printf '%s' "$MT5_INGEST_TOKEN" | npx wrangler secret put MT5_INGEST_TOKEN
