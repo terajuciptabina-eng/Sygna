@@ -17,7 +17,7 @@ const required = [
   [/input double InpLots = 0\.01/, "default lot must be 0.01"],
   [/input int InpMaxSpreadPoints = 500/, "BTC spread ceiling must be configured"],
   [/if\(InpMaxSpreadPoints <= 0\)/, "EA must fail closed without a spread ceiling"],
-  [/input bool InpEnableLiveTrading = false/, "live trading must default OFF"],
+  [/input bool InpEnableLiveTrading = true/, "live release must explicitly enable runtime execution"],
   [/if\(InpSymbol != "BTCUSD\.s" \|\| InpTimeframe != PERIOD_M15\)/, "runtime scope lock missing"],
   [/if\(InpLots != 0\.01\)/, "fixed-lot runtime lock missing"],
   [/InpReferenceBalanceUSD != 180\.0/, "reference balance must be fixed at USD 180"],
@@ -86,10 +86,10 @@ assert.match(ea, /The execution module contains the CTrade order path; both rele
   "EA entrypoint must accurately describe the guarded execution module");
 assert.doesNotMatch(ea, /NO order-submission call/,
   "EA entrypoint must not claim the guarded execution path is absent");
-assert.match(signal, /#define SYGNA_LIVE_EXECUTION_RELEASED false/,
-  "compile-time live execution lock must remain false");
-assert.match(ea, /input bool InpEnableLiveTrading = false/,
-  "runtime live execution request must remain false");
+assert.match(signal, /#define SYGNA_LIVE_EXECUTION_RELEASED true/,
+  "compile-time live execution release must be enabled");
+assert.match(ea, /input bool InpEnableLiveTrading = true/,
+  "runtime live execution request must be enabled");
 assert.match(ea, /bool dailyOK = DailyLossAllowsNewEntry\(\);/, 
   "daily guard must gate each closed-bar signal evaluation");
 assert.match(signal, /if\(!DailyLossAllowsNewEntry\(\)\)/,
@@ -120,6 +120,6 @@ assert.match(ea, /InpMaxSpreadPoints,\s*liveRequested,\s*InpMagic/,
   "EA must pass live request and magic to execution evaluator");
 assert.doesNotMatch(bridge, /\b(?:OrderSend|OrderSendAsync|PositionOpen|Buy|Sell)\s*\(/,
   "data bridge must never submit orders");
-assert.doesNotMatch(ea, /input bool InpEnableLiveTrading = true/,
-  "live trading must not be enabled");
+assert.match(ea, /input bool InpEnableLiveTrading = true/,
+  "live trading runtime gate must be enabled for release");
 console.log("SYGNA MQL safety invariants: PASS (static source checks only; not an MQL5 compile).");
