@@ -30,7 +30,7 @@
 - Daily baseline must be a persisted start-of-day equity snapshot, keyed by account login, broker-server hash and broker-server date. Current implementation uses account login + server hash + server date; MT5 terminal Global Variables are local to that terminal.
 - Daily loss is measured from the baseline equity, not from current balance alone:
   `adjusted_equity = current_equity - today's_external_cash_flow_net`\n  `loss = max(0, day_start_equity - adjusted_equity)`. External balance, credit, bonus and correction movements must not be treated as trading losses.
-- Lock new entries when loss reaches the configured daily limit. Also lock if baseline state is missing, stale, corrupt or cannot be persisted. Current feature-branch implementation reconstructs the broker-server day's opening equity from current equity, trading/account P&L, external cash movements and current floating P/L. It persists both the baseline and external cash-flow adjustment under versioned MT5 terminal Global Variables. The daily guard refreshes and persists the day's external cash-flow total before each gate check, then compares cash-flow-adjusted equity, so a deposit/withdrawal during the day alone does not trip the loss threshold.
+- Lock new entries when loss reaches the configured daily limit. Also lock if baseline state is missing, stale, corrupt or cannot be persisted. Current feature-branch implementation reconstructs the broker-server day's opening equity from current equity, trading/account P&L, external cash movements and current floating P/L. It persists both the baseline and external cash-flow adjustment under versioned MT5 terminal Global Variables. The daily guard refreshes and persists the day's external cash-flow total before each gate check, then compares cash-flow-adjusted equity, so a deposit/withdrawal during the day alone does not trip the loss threshold. It fails closed if only one of the persisted baseline/cash-flow variables exists. If a position was carried into the broker day and the EA has no exact midnight equity snapshot, reconstruction fails closed rather than guessing.
 - A restart, chart reattach or terminal reconnect must not reset the day's loss baseline or clear a triggered daily lock. A new server date must create a fresh baseline.
 - Closing/open-position P/L, commission and swap impact on equity must be reflected in the daily loss check.
 - A daily lock may block new entries; it must not automatically close an existing position unless a separately reviewed emergency-close policy is implemented.
@@ -94,8 +94,8 @@ The live switch remains false in source. No live activation is part of this bran
 | Test | Status | Evidence |
 |---|---|---|
 | Repository/source audit | Completed | Main branch and feature branch reviewed on 2026-12-27 |
-| MQL5 compilation | Not run | Requires MetaEditor / MT5 environment |
-| Broker contract check | Pending | Requires current target terminal output |
+| MQL5 compilation | Earlier diagnostic version compiled by owner; latest source pending | Latest EA/bridge source changed after that compile; requires MetaEditor / MT5 environment |
+| Broker contract check | Partially observed | JustMarkets-Live6 BTCUSD.s M15; 0.01 lot, margin/profit calculations pass; provisional spread ceiling 500 points needs forward calibration |
 | Daily loss lock | Implemented in feature branch; not yet compiled/terminal-tested | Persistent MT5 Global Variable baseline + lock flag, account/server/date-scoped keys, daily rollover; history-based opening-equity reconstruction; fail-closed if reconstruction/persistence fails |
 | Single-position guard | Not implemented | Must be code-reviewed with netting/hedging account mode |
 | Duplicate-bar persistence | Implemented in diagnostic signal evaluation | Closed-bar timestamp is persisted to an MT5 terminal Global Variable before signal evaluation; restart test pending |
