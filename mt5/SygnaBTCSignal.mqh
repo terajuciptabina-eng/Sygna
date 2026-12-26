@@ -4,6 +4,9 @@
 #include <Trade/Trade.mqh>
 #define SYGNA_LIVE_EXECUTION_RELEASED false
 
+// Implemented by the EA entrypoint; rechecked immediately before any order request.
+bool DailyLossAllowsNewEntry();
+
 double SygnaEMA(const double &v[],int n,int p)
 {
    if(n<=0) return 0.0;
@@ -100,6 +103,10 @@ void SygnaExecuteMarketOrder(const string symbol,const string side,const double 
       if(PositionGetString(POSITION_SYMBOL)==symbol)
       { Print("SYGNA EXECUTION | BTC position already open; reject."); return; }
    }
+   // Recheck the persisted account-wide daily equity guard at the final execution boundary.
+   // This is deliberately after quote/risk/margin/exposure checks and before the attempt marker.
+   if(!DailyLossAllowsNewEntry())
+   { Print("SYGNA EXECUTION | daily equity guard blocked entry at execution boundary; reject."); return; }
    if(!SygnaSaveAttempt(symbol,bar))
    { Print("SYGNA EXECUTION | cannot persist idempotency marker; reject."); return; }
    CTrade trade;
