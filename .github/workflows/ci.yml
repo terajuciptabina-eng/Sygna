@@ -20,7 +20,7 @@ jobs:
           node-version: 22
       - run: npm install
       - name: Report dependency advisories
-        run: npm audit --json || true
+        run: npm audit --audit-level=moderate
       - run: npm run typecheck
       - run: npm run validate:mql
       - run: npm run test
