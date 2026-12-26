@@ -52,7 +52,6 @@ const required = [
   [/const riskBudget = 180 \* 0\.0025/, "paper account must enforce provisional USD 0.45 risk cap"],
   [/riskUsd > riskBudget/, "paper account must reject stop risk above budget"],
   [/FIXED TIMEFRAME/, "dashboard timeframe must be fixed, not selectable"],
-  [/if\(!DailyLossAllowsNewEntry\(\)\)/, "daily guard must gate signal evaluation"],
   [/GlobalVariableSet\(key, \(double\)signalBar\)/, "closed signal bar must be persisted"],
   [/GlobalVariablesFlush\(\);/, "persistent state must be flushed to disk"],
   [/if\(closedSignalBar<=persistedBar\)/, "persisted signal bar must block duplicate evaluation"],
@@ -87,6 +86,10 @@ assert.match(signal, /#define SYGNA_LIVE_EXECUTION_RELEASED false/,
   "compile-time live execution lock must remain false");
 assert.match(ea, /input bool InpEnableLiveTrading = false/,
   "runtime live execution request must remain false");
+assert.match(ea, /bool dailyOK = DailyLossAllowsNewEntry\(\);/, 
+  "daily guard must gate each closed-bar signal evaluation");
+assert.match(signal, /if\(!DailyLossAllowsNewEntry\(\)\)/,
+  "daily guard must be rechecked immediately before order submission");
 assert.match(signal, /if\(!SYGNA_LIVE_EXECUTION_RELEASED\)/,
   "execution function must enforce the compile-time lock");
 assert.match(signal, /if\(tradeEligible && liveRequested\)/,
