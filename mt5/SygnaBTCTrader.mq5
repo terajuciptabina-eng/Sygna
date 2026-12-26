@@ -2,8 +2,8 @@
 #include <Trade/Trade.mqh>
 #include "SygnaBTCSignal.mqh"
 
-// SYGNA BTCUSD.s / M15 diagnostic build.
-// This build deliberately contains NO order-submission call.
+// SYGNA BTCUSD.s / M15 EA entrypoint.
+// The execution module contains the CTrade order path; both release gates remain OFF.
 input string InpSymbol = "BTCUSD.s";
 input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
 input double InpLots = 0.01;
