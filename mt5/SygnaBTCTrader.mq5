@@ -277,6 +277,11 @@ bool DailyLossAllowsNewEntry()
 
 int OnInit()
 {
+   if(_Symbol != "BTCUSD.s" || _Period != PERIOD_M15)
+   {
+      Print("SYGNA BLOCKED: attach EA to BTCUSD.s M15 chart only.");
+      return INIT_PARAMETERS_INCORRECT;
+   }
    if(AccountInfoString(ACCOUNT_SERVER) != "JustMarkets-Live6")
    {
       Print("SYGNA BLOCKED: broker server must be JustMarkets-Live6; current=",
@@ -334,6 +339,27 @@ int OnInit()
          " | symbol=", InpSymbol, " | timeframe=M15 | lots=0.01");
    Print("SYGNA SAFETY | order path is implemented but compile-time release gate is CLOSED; no live orders can be sent.");
    return INIT_SUCCEEDED;
+}
+
+
+// Evaluate each fully closed BTCUSD.s M15 candle once. The runtime and
+// compile-time execution gates remain independent and closed by default.
+void OnTick()
+{
+   if(_Symbol != "BTCUSD.s" || _Period != PERIOD_M15) return;
+   datetime closedBar = iTime(InpSymbol, PERIOD_M15, 1);
+   if(closedBar <= 0) return;
+
+   string barKey = SignalBarKey();
+   if(lastSignalBar == 0 && GlobalVariableCheck(barKey))
+      lastSignalBar = (datetime)GlobalVariableGet(barKey);
+   if(closedBar <= lastSignalBar) return;
+   if(!PersistSignalBar(closedBar)) return;
+
+   bool dailyOK = DailyLossAllowsNewEntry();
+   bool liveRequested = (InpEnableLiveTrading && dailyOK);
+   SygnaEvaluateBTCSignal(InpSymbol, PERIOD_M15, InpLots, InpRiskPercent,
+      InpReferenceBalanceUSD, InpMaxSpreadPoints, liveRequested, InpMagic);
 }
 
 void OnDeinit(const int reason)
