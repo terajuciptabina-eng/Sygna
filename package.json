@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "validate:mql": "node scripts/validate-mql-safety.mjs"
   },
   "dependencies": {
     "lightweight-charts": "4.2.2",
