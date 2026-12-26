@@ -10,8 +10,9 @@ export async function fetchGoldCandles(interval = "15m", base = import.meta.env.
   if (!base) throw new Error("MT5 Gold bridge is not configured");
   const response = await fetch(`${base.replace(/\/$/, "")}/api/market/xauusd?interval=${encodeURIComponent(interval)}&limit=300`);
   if (!response.ok) throw new Error(`Gold feed returned HTTP ${response.status}`);
-  const payload = await response.json() as { candles?: Candle[] };
+  const payload = await response.json() as { candles?: Candle[]; stale?: boolean };
   if (!Array.isArray(payload.candles) || !payload.candles.length) throw new Error("No broker Gold candles available");
+  if (payload.stale) throw new Error("Gold broker feed is stale; waiting for a fresh MT5 candle");
   return payload.candles;
 }
 export function marketLabel(market: Market) { return market === "BTCUSDT" ? "Bitcoin / USDT" : "Gold / USD"; }
