@@ -1,0 +1,34 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const ea = readFileSync("mt5/SygnaBTCTrader.mq5", "utf8");
+const signal = readFileSync("mt5/SygnaBTCSignal.mqh", "utf8");
+
+const required = [
+  [/input string InpSymbol = "BTCUSD\\.s"/, "symbol must be BTCUSD.s"],
+  [/input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15/, "timeframe must be M15"],
+  [/input double InpLots = 0\\.01/, "default lot must be 0.01"],
+  [/input bool InpEnableLiveTrading = false/, "live trading must default OFF"],
+  [/if\\(InpSymbol != "BTCUSD\\.s" \\|\\| InpTimeframe != PERIOD_M15\\)/, "runtime scope lock missing"],
+  [/if\\(InpLots != 0\\.01\\)/, "fixed-lot runtime lock missing"],
+  [/GlobalVariableSet\\(key, reconstructed\\)/, "daily baseline persistence missing"],
+  [/GlobalVariableSet\\(lockKey, 1\\.0\\)/, "daily lock persistence missing"],
+  [/DailyServerHash\\(\\)/, "broker server must be part of daily key"],
+  [/if\\(key != g_dailyKey\\)/, "daily rollover handling missing"],
+  [/HistorySelect\\(dayStart, now\\)/, "daily baseline history reconstruction missing"],
+  [/if\\(!DailyLossAllowsNewEntry\\(\\)\\)/, "daily guard must gate signal evaluation"],
+  [/SygnaEvaluateBTCSignal\\(InpSymbol,InpTimeframe,InpLots/, "signal evaluator call missing"],
+  [/OrderCalcProfit\\(/, "broker-side risk calculation missing"],
+];
+
+for (const [pattern, message] of required) {
+  assert.match(ea, pattern, message);
+}
+
+assert.doesNotMatch(
+  ea + "\\n" + signal,
+  /\\b(?:OrderSend|OrderSendAsync|PositionOpen|Buy|Sell)\\s*\\(/,
+  "diagnostic EA/signal module must not submit orders",
+);
+assert.doesNotMatch(ea, /input bool InpEnableLiveTrading = true/, "live trading must not be enabled");
+console.log("SYGNA MQL safety invariants: PASS (static source checks only; not an MQL5 compile).");
