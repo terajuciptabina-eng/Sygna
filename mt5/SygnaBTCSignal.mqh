@@ -28,7 +28,7 @@ double SygnaATR(const MqlRates &r[],int n,int p)
    }
    return used>0?sum/used:0.0;
 }
-void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf)
+void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const double lots,const double riskPercent,const double riskBalance,const int maxSpreadPoints)
 {
    MqlRates raw[];ArraySetAsSeries(raw,true);
    int n=CopyRates(symbol,tf,1,120,raw);
@@ -62,20 +62,26 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf)
    PrintFormat("SYGNA LEVELS | entry=%.*f..%.*f SL=%.*f TP1=%.*f TP2=%.*f TP3=%.*f",d,el,d,eh,d,stop,d,t1,d,t2,d,t3);
    double liveAsk=SymbolInfoDouble(symbol,SYMBOL_ASK);
    double liveBid=SymbolInfoDouble(symbol,SYMBOL_BID);
-   double riskBudget=AccountInfoDouble(ACCOUNT_BALANCE)*0.25/100.0;
+   double riskBudget=riskBalance*riskPercent/100.0;
+   double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
+   int spreadPoints=(point>0.0?(int)MathRound((liveAsk-liveBid)/point):0);
+   bool spreadOK=(maxSpreadPoints<=0 || spreadPoints<=maxSpreadPoints);
    double estimatedLoss=0.0;
    bool riskCalcOK=false;
    if(side=="BUY" && liveAsk>0.0 && stop<liveAsk)
-      riskCalcOK=OrderCalcProfit(ORDER_TYPE_BUY,symbol,0.01,liveAsk,stop,estimatedLoss);
+      riskCalcOK=OrderCalcProfit(ORDER_TYPE_BUY,symbol,lots,liveAsk,stop,estimatedLoss);
    else if(side=="SELL" && liveBid>0.0 && stop>liveBid)
-      riskCalcOK=OrderCalcProfit(ORDER_TYPE_SELL,symbol,0.01,liveBid,stop,estimatedLoss);
+      riskCalcOK=OrderCalcProfit(ORDER_TYPE_SELL,symbol,lots,liveBid,stop,estimatedLoss);
    if(side=="WAIT")
       Print("SYGNA RISK CHECK | WAIT signal; no trade evaluation.");
+   else if(!spreadOK)
+      PrintFormat("SYGNA SPREAD GUARD | REJECT | current=%d points max=%d points",spreadPoints,maxSpreadPoints);
    else if(!riskCalcOK)
       Print("SYGNA RISK CHECK | CALCULATION FAILED; trade must be rejected.");
    else
-      PrintFormat("SYGNA RISK CHECK | fixed_lot=0.01 | stop_loss_estimate=%.2f USD | provisional_budget=%.2f USD | result=%s",
-         MathAbs(estimatedLoss),riskBudget,(MathAbs(estimatedLoss)<=riskBudget?"WITHIN BUDGET":"REJECT - OVER BUDGET"));
+      PrintFormat("SYGNA RISK CHECK | fixed_lot=%.2f | stop_loss_estimate=%.2f USD | budget=%.2f USD | spread=%d points | result=%s",
+         lots,MathAbs(estimatedLoss),riskBudget,spreadPoints,
+         (MathAbs(estimatedLoss)<=riskBudget && spreadOK?"WITHIN BUDGET":"REJECT"));
    PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE ORDERS LOCKED",dl,dh,slz,sh);
 }
 #endif
