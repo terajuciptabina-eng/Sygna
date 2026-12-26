@@ -37,7 +37,12 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    for(int i=0;i<n;i++){r[i]=raw[n-1-i];c[i]=r[i].close;}
    double e20=SygnaEMA(c,n,20),e50=SygnaEMA(c,n,50);
    double rsi=SygnaRSI(c,n,14),atr=SygnaATR(r,n,14),last=c[n-1];
-   if(atr<=0.0)atr=last*0.005;
+   if(!MathIsValidNumber(atr)||atr<=0.0||!MathIsValidNumber(last)||last<=0.0||
+      !MathIsValidNumber(e20)||!MathIsValidNumber(e50)||!MathIsValidNumber(rsi))
+   {
+      Print("SYGNA SIGNAL | invalid indicator/price data; fail closed.");
+      return;
+   }
    bool bull=e20>e50&&last>e20,bear=e20<e50&&last<e20;
    string side=bull&&rsi<72.0?"BUY":bear&&rsi>28.0?"SELL":"WAIT";
    int start=MathMax(0,n-60);double lo=DBL_MAX,hi=-DBL_MAX,pl=0.0,ph=0.0;
@@ -72,6 +77,9 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
       riskCalcOK=OrderCalcProfit(ORDER_TYPE_BUY,symbol,lots,liveAsk,stop,estimatedLoss);
    else if(side=="SELL" && liveBid>0.0 && stop>liveBid)
       riskCalcOK=OrderCalcProfit(ORDER_TYPE_SELL,symbol,lots,liveBid,stop,estimatedLoss);
+   bool riskWithinBudget=(riskCalcOK && MathIsValidNumber(estimatedLoss) &&
+      MathAbs(estimatedLoss)<=riskBudget);
+   bool tradeEligible=(side!="WAIT" && spreadOK && riskWithinBudget);
    if(side=="WAIT")
       Print("SYGNA RISK CHECK | WAIT signal; no trade evaluation.");
    else if(!spreadOK)
@@ -81,7 +89,9 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    else
       PrintFormat("SYGNA RISK CHECK | fixed_lot=%.2f | stop_loss_estimate=%.2f USD | budget=%.2f USD | spread=%d points | result=%s",
          lots,MathAbs(estimatedLoss),riskBudget,spreadPoints,
-         (MathAbs(estimatedLoss)<=riskBudget && spreadOK?"WITHIN BUDGET":"REJECT"));
+         riskWithinBudget?"WITHIN BUDGET":"REJECT");
+   PrintFormat("SYGNA TRADE ELIGIBILITY | direction=%s | status=%s | live_orders=DISABLED",
+      side,tradeEligible?"PASS":"BLOCKED");
    PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE ORDERS LOCKED",dl,dh,slz,sh);
 }
 #endif
