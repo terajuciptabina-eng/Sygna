@@ -29,7 +29,8 @@ export default function MarketChart({ candles, signal, market, interval }: Props
     priceLinesRef.current.forEach(line => candleRef.current?.removePriceLine(line));
     priceLinesRef.current = [];
     if (signal && signal.direction !== "WAIT" && forecastRef.current) {
-      const last = candles[candles.length - 1], step = 900;
+      const last = candles[candles.length - 1];
+      const step = ({ "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400 } as Record<string, number>)[interval] ?? 900;
       const direction = signal.direction === "BUY" ? 1 : signal.direction === "SELL" ? -1 : 0;
       const points: LineData<Time>[] = [
         { time: (last.time + step) as Time, value: last.close },
