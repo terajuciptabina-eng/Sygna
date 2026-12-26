@@ -55,7 +55,7 @@ const required = [
   [/GlobalVariableSet\(key, \(double\)signalBar\)/, "closed signal bar must be persisted"],
   [/GlobalVariablesFlush\(\);/, "persistent state must be flushed to disk"],
   [/if\(closedBar <= lastSignalBar\)/, "persisted signal bar must block duplicate evaluation"],
-  [/SygnaEvaluateBTCSignal\(InpSymbol,InpTimeframe,InpLots/, "signal evaluator call missing"],
+  [/SygnaEvaluateBTCSignal\(InpSymbol,\s*PERIOD_M15,\s*InpLots/, "signal evaluator call missing"],
   [/OrderCalcProfit\(/, "broker-side risk calculation missing"],
   [/invalid indicator.*price data; fail closed/, "MQL signal engine must reject invalid indicator values"],
   [/OrderCalcMargin\(orderType,symbol,lots,marginPrice,requiredMargin\)/, "signal preflight must calculate required margin"],
