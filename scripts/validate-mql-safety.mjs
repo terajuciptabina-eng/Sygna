@@ -75,7 +75,7 @@ for (const [pattern, message] of required) {
     : message.includes("worker") ? worker
     : message.includes("paper account") ? paper
     : message.includes("dashboard") ? app
-    : message.includes("signal engine") || message.includes("preflight") || message.includes("one-position guard") || message.includes("stop must be normalized") || message.includes("TP1 must") ? signal
+    : message.includes("signal engine") || message.includes("preflight") || message.includes("one-position guard") || message.includes("stop must be normalized") || message.includes("TP1 must") || message.includes("SL/TP stop-distance") || message.includes("signal must explicitly report") ? signal
     : ea;
   assert.match(source, pattern, message);
 }
