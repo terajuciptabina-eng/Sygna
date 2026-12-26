@@ -17,6 +17,7 @@
 
 ## Gate 0 — contract and build verification
 
+- EA initialization now rejects any account server other than JustMarkets-Live6 and any account currency other than USD. Risk sizing reference is fixed at USD 180.
 - Compile both the EA and included signal header in MetaEditor on the target MT5 build.
 - Record compiler build, compile date, warnings and errors.
 - Verify server, account currency, symbol trade mode, digits, point, tick size/value, contract size, volume min/max/step, stops level, freeze level and filling mode from the terminal.
@@ -92,7 +93,7 @@ The live switch remains false in source. No live activation is part of this bran
 
 | Test | Status | Evidence |
 |---|---|---|
-| Repository/source audit | Completed | Main-branch files reviewed on 2026-12-27 |
+| Repository/source audit | Completed | Main branch and feature branch reviewed on 2026-12-27 |
 | MQL5 compilation | Not run | Requires MetaEditor / MT5 environment |
 | Broker contract check | Pending | Requires current target terminal output |
 | Daily loss lock | Implemented in feature branch; not yet compiled/terminal-tested | Persistent MT5 Global Variable baseline + lock flag, account/server/date-scoped keys, daily rollover; history-based opening-equity reconstruction; fail-closed if reconstruction/persistence fails |
