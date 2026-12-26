@@ -21,11 +21,14 @@ Status date: 2026-12-27
 - [x] Execution path submits market order with SL and TP attached in the same CTrade request.
 - [x] Execution path persists a per-candle attempt marker before request and does not auto-retry ambiguous results.
 - [x] Execution path requires full-fill retcode/volume and verifies resulting position plus broker-side SL/TP.
+- [x] Execution path rejects if broker symbol filling-policy selection fails.
+- [x] If a confirmed fill lacks expected SL/TP, execution path attempts emergency close and verifies whether the position remains open; failed/ambiguous close is escalated for immediate terminal intervention.
 - [x] Daily equity baseline, external cash-flow adjustment and daily lock are persisted in terminal Global Variables; incomplete state fails closed.
 - [x] Existing BTCUSD.s position blocks another entry account-wide.
 - [ ] Add and validate a separate free-margin reserve threshold; current code only requires calculated margin not to exceed free margin.
 - [ ] Review and test concurrent EA-instance/manual-order race around exposure and attempt-marker checks.
-- [ ] Validate order filling mode and attached SL/TP behavior on the exact JustMarkets-Live6 BTCUSD.s contract.
+- [ ] Validate selected order filling mode and attached SL/TP behavior on the exact JustMarkets-Live6 BTCUSD.s contract.
+- [ ] Exercise the emergency close path for a filled position without protection, including close rejection/disconnect outcomes.
 - [ ] Exercise partial fill, requote, market closed, price changed, no money, invalid stops, timeout and disconnect outcomes; ambiguous outcomes remain manual-reconciliation alerts.
 - [ ] Define and verify emergency handling if a filled position is found without its protective SL/TP.
 
