@@ -6,6 +6,7 @@ const signal = readFileSync("mt5/SygnaBTCSignal.mqh", "utf8");
 const bridge = readFileSync("mt5/SygnaBTCBridge.mq5", "utf8");
 const worker = readFileSync("workers/mt5-bridge/src/index.ts", "utf8");
 const app = readFileSync("src/App.tsx", "utf8");
+const paper = readFileSync("src/components/PaperTradingPanel.tsx", "utf8");
 
 const required = [
   [/input string InpSymbol = "BTCUSD\.s"/, "symbol must be BTCUSD.s"],
@@ -46,6 +47,10 @@ const required = [
   [/const SYMBOLS=new Set\(\["BTCUSD\.s"\]\)/, "worker must accept BTCUSD.s only"],
   [/\["M15"\]\.includes\(b\.timeframe\)/, "worker must accept M15 candles only"],
   [/BTCUSD\.s market analysis and M15/, "dashboard must describe the locked BTC M15 scope"],
+  [/const START_BALANCE = 180/, "paper account must use USD 180 reference balance"],
+  [/const quantity = 0\.01/, "paper account must use fixed 0.01 lot"],
+  [/const riskBudget = 180 \* 0\.0025/, "paper account must enforce provisional USD 0.45 risk cap"],
+  [/riskUsd > riskBudget/, "paper account must reject stop risk above budget"],
   [/FIXED TIMEFRAME/, "dashboard timeframe must be fixed, not selectable"],
   [/if\(!DailyLossAllowsNewEntry\(\)\)/, "daily guard must gate signal evaluation"],
   [/GlobalVariableSet\(key, \(double\)signalBar\)/, "closed signal bar must be persisted"],
@@ -68,6 +73,7 @@ const required = [
 for (const [pattern, message] of required) {
   const source = message.includes("data bridge") ? bridge
     : message.includes("worker") ? worker
+    : message.includes("paper account") ? paper
     : message.includes("dashboard") ? app
     : message.includes("signal engine") || message.includes("preflight") || message.includes("one-position guard") || message.includes("stop must be normalized") ? signal
     : ea;
