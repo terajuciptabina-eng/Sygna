@@ -99,7 +99,12 @@ jobs:
           for url in https://sygna.pages.dev https://sygna.hellogomogie.com; do
             echo "Checking $url"
             curl --fail --silent --show-error --location --max-time 30 "$url" -o /tmp/sygna.html
+            if grep -qi "There isn't a GitHub Pages site here" /tmp/sygna.html; then
+              echo "::error::This hostname is still serving the GitHub Pages 404 page."
+              exit 1
+            fi
             grep -qi '<html' /tmp/sygna.html
+            grep -Eqi 'SYGNA|root' /tmp/sygna.html
           done
           curl --fail --silent --show-error --max-time 20 https://sygna-mt5-bridge.terajuciptabina.workers.dev/health | tee /tmp/sygna-health.json
           node -e "const x=require('/tmp/sygna-health.json'); if(x.status!=='ok') process.exit(1)"
