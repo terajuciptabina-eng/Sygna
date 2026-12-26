@@ -29,7 +29,8 @@ export default function App() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (market !== "BTCUSDT") return;
-    const streamInterval = interval === "1d" ? "1d" : interval;\n    const ws = new WebSocket(`wss://stream.binance.com:9443/ws/btcusdt@kline_${streamInterval}`);
+    const streamInterval = interval === "1d" ? "1d" : interval;
+    const ws = new WebSocket(`wss://stream.binance.com:9443/ws/btcusdt@kline_${streamInterval}`);
     ws.onmessage = event => {
       const msg = JSON.parse(event.data) as { k: { t: number; o: string; h: string; l: string; c: string; v: string; x: boolean } };
       const k = msg.k;
