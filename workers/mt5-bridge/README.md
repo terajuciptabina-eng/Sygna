@@ -9,7 +9,7 @@ Receives closed BTCUSD.s M15 candles from a MetaTrader 5 Expert Advisor and stor
 3. From this folder run `npx wrangler d1 migrations apply sygna-market-data --remote`.
 4. Set the secret: `npx wrangler secret put MT5_INGEST_TOKEN` (use a long random token).
 5. Deploy: `npx wrangler deploy`.
-6. In MT5, compile `mt5/SygnaGoldBridge.mq5` and attach it to the broker's XAUUSD chart.
+6. In MT5, compile `mt5/SygnaBTCBridge.mq5` and attach it to JustMarkets-Live6 `BTCUSD.s` on M15 only.
 7. In MT5 Options → Expert Advisors, allow WebRequest for the Worker host.
 8. Set the exact Worker endpoint and the same token in EA inputs.
 
@@ -19,6 +19,6 @@ The EA transmits only the last completed candle. The token is a secret: do not c
 
 - `GET /health`
 - `POST /api/mt5/candles` — requires `x-sygna-token`.
-- `GET /api/market/xauusd?interval=15m&limit=300`
+- `GET /api/market/candles?symbol=BTCUSD.s&interval=15m&limit=300`
 
 Only BTCUSD.s / M15 is accepted. Other symbols and timeframes are rejected.
