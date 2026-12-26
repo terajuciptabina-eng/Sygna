@@ -24,7 +24,7 @@ export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   if (candles.length < 55) return null;
   const closes = candles.map(c => c.close), fast = ema(closes, 20), slow = ema(closes, 50);
   const last = candles[candles.length - 1], volatility = atr(candles) || last.close * 0.005;
-  const momentum = rsi(closes), bullish = fast.at(-1)! > slow.at(-1)! && last.close > fast.at(-1)!;
+  const momentum = rsi(closes), bullish = fast[fast.length - 1] > slow[slow.length - 1] && last.close > fast.at(-1)!;
   const bearish = fast.at(-1)! < slow.at(-1)! && last.close < fast.at(-1)!;
   const direction = bullish && momentum < 72 ? "BUY" : bearish && momentum > 28 ? "SELL" : "WAIT";
   const entryLow = last.close - volatility * 0.18, entryHigh = last.close + volatility * 0.18;
