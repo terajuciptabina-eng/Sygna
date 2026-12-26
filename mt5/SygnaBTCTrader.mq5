@@ -1,4 +1,4 @@
-#property version "001.000"
+#property version "1.001"
 #include <Trade/Trade.mqh>
 #include "SygnaBTCSignal.mqh"
 
@@ -444,30 +444,4 @@ void PrintContractDiagnostics()
       buyLossOK?"PASS":"FAIL",sellLossOK?"PASS":"FAIL");
 }
 
-void OnTick()
-{
-   datetime closedSignalBar=iTime(InpSymbol,InpTimeframe,1);
-   if(closedSignalBar<=0)
-      return;
 
-   // Persistent idempotency: an EA restart must not re-evaluate the same closed candle.
-   string barKey=SignalBarKey();
-   if(GlobalVariableCheck(barKey))
-   {
-      datetime persistedBar=(datetime)GlobalVariableGet(barKey);
-      if(closedSignalBar<=persistedBar)
-         return;
-   }
-   if(closedSignalBar<=lastSignalBar)
-      return;
-
-   // Persist before evaluation so restart/reconnect cannot duplicate this candle.
-   if(!PersistSignalBar(closedSignalBar))
-      return;
-
-   // Daily equity guard is account-wide and persistent across EA/terminal restarts.
-   if(!DailyLossAllowsNewEntry())
-      return;
-   double base=(InpReferenceBalanceUSD>0.0?InpReferenceBalanceUSD:AccountInfoDouble(ACCOUNT_BALANCE));
-   SygnaEvaluateBTCSignal(InpSymbol,InpTimeframe,InpLots,InpRiskPercent,base,InpMaxSpreadPoints,InpEnableLiveTrading,InpMagic);
-}
