@@ -34,7 +34,7 @@ export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   const rationale = [
     bullish ? "EMA 20 is above EMA 50" : bearish ? "EMA 20 is below EMA 50" : "EMA trend is mixed",
     `RSI(14) is ${momentum.toFixed(1)}`,
-    `ATR(14) volatility: ${volatility.toFixed(market === "BTCUSDT" ? 2 : 3)}`,
+    `ATR(14) volatility: ${volatility.toFixed(market === "BTCUSD" ? 2 : 3)}`,
     "Setup uses closed-candle technical rules; it is not a trained AI probability."
   ];
   return { market, direction, entryLow, entryHigh, stopLoss, targets: [1, 2, 3].map(r => last.close + sign * volatility * 1.35 * r),
