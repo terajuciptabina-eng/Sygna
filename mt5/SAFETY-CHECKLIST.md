@@ -18,8 +18,8 @@ Status date: 2026-12-27
 - [x] Broker spread measured in points.
 - [ ] Configured maximum spread threshold based on broker-observed M15 BTCUSD.s data.
 - [ ] Enforced stop-loss risk check against the proposed trade cap in the execution preflight.
-- [x] Persistent daily start-of-day equity baseline and equity-loss lock (feature branch; terminal testing pending).
-- [x] Daily baseline persisted in MT5 terminal Global Variables and flushed to disk; restart/reconnect test still pending.
+- [x] Persistent daily start-of-day equity baseline, broker-server-day rollover and persisted equity-loss lock (feature branch; terminal testing pending).
+- [x] Daily baseline and triggered lock persisted in MT5 terminal Global Variables, keyed by account + broker-server hash + server date; restart/reconnect/day-rollover test still pending.
 - [ ] One-position account-wide BTCUSD.s guard.
 - [ ] Duplicate signal-bar idempotency persisted before order request.
 - [ ] Stop/TP tick normalization and broker stop/freeze distance validation.
