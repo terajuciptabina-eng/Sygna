@@ -82,6 +82,10 @@ for (const [pattern, message] of required) {
 // The order API is intentionally present only in the execution module. It is
 // unreachable until BOTH independent release gates are enabled in a separately
 // reviewed change. The market-data bridge must never contain order APIs.
+assert.match(ea, /The execution module contains the CTrade order path; both release gates remain OFF\./,
+  "EA entrypoint must accurately describe the guarded execution module");
+assert.doesNotMatch(ea, /NO order-submission call/,
+  "EA entrypoint must not claim the guarded execution path is absent");
 assert.match(signal, /#define SYGNA_LIVE_EXECUTION_RELEASED false/,
   "compile-time live execution lock must remain false");
 assert.match(ea, /input bool InpEnableLiveTrading = false/,
