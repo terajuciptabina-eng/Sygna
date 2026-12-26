@@ -1,6 +1,6 @@
 # BTCUSD.s execution development and validation plan
 
-**Status: NOT LIVE-READY.** This file is a test specification, not evidence that a test has passed.
+**Status: NOT LIVE-READY.** The locked market-order path is implemented in the feature branch, but this is not evidence of compilation, broker execution, or test success.
 
 ## Locked test contract
 
@@ -13,7 +13,7 @@
 | Volume | Fixed 0.01 lot |
 | Directions | BUY and SELL |
 | Leverage reported | 1:3000 (must not be assumed to equal the symbol's effective margin requirement) |
-| Live-order permission | Disabled; explicit separate approval required |
+| Live-order permission | Compile-time and runtime locks disabled; explicit separate approval required |
 
 ## Gate 0 — contract and build verification
 
@@ -62,9 +62,9 @@ Reject unless every check passes:
 
 Any missing value, API failure, invalid price or unknown state is a rejection (fail closed).
 
-## Gate 4 — order lifecycle (not implemented in the current diagnostic build)
+## Gate 4 — order lifecycle (implemented behind a compile-time lock; validation pending)
 
-For a later execution candidate, verify retcodes and actual resulting positions after every request. A successful local CTrade method return is not sufficient proof of broker execution. Reconcile request, retcode, deal/order identifiers, resulting position volume/price, actual SL/TP and actual risk. Handle partial fills, requotes, market closed, price changed, no money, invalid stops and connection failures explicitly. Never automatically retry without duplicate/idempotency checks.
+The feature branch now contains a CTrade market-order path, but `SYGNA_LIVE_EXECUTION_RELEASED` is hard-coded false and `InpEnableLiveTrading` defaults false. Both must be deliberately released in a separate reviewed change only after all preceding gates pass. The current path: A successful local CTrade method return is not sufficient proof of broker execution. Reconcile request, retcode, deal/order identifiers, resulting position volume/price, actual SL/TP and actual risk.  - rechecks quote freshness (5 seconds), spread, fixed lot, SL/TP side and stop/freeze distance, exact `OrderCalcProfit` loss cap, `OrderCalcMargin`, trade mode and account-wide BTC exposure immediately before sending.\n - persists a per-account/symbol/closed-bar attempt marker before sending; ambiguous outcomes are never auto-retried.\n - logs CTrade retcode, order/deal, fill volume and price; accepts only a full `TRADE_RETCODE_DONE` fill and verifies the resulting position has the expected broker-side SL and TP.\n - treats partial fills, any other retcode, or failed position/SL/TP verification as a manual-reconciliation alert; it does not automatically close or retry.\n\nCompilation and broker-side tests are still required. Confirm the broker handles market execution with attached SL/TP atomically for this symbol; otherwise this implementation must be revised before release.
 
 ## Gate 5 — historical backtest
 
@@ -102,4 +102,4 @@ The live switch remains false in source. No live activation is part of this bran
 | SL/TP/margin/spread preflight | Signal preflight implemented; execution-time recheck pending | 500-point spread ceiling, OrderCalcMargin, OrderCalcProfit risk cap, tick-normalized SL/TP and stops/freeze distance checks; no order execution path |
 | Historical backtest | Not run | Requires broker BTCUSD.s history and MT5 Strategy Tester |
 | Forward test | Not run | Requires MT5 terminal session |
-| Live activation | Prohibited in this development step | Explicit approval and all gates required |
+| Live activation | Prohibited; compile-time release macro is false and runtime input defaults false | Explicit approval and all gates required |
