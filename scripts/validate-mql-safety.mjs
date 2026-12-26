@@ -64,7 +64,7 @@ for (const [pattern, message] of required) {
   const source = message.includes("data bridge") ? bridge
     : message.includes("worker") ? worker
     : message.includes("dashboard") ? app
-    : message.includes("signal engine") || message.includes("preflight checks") ? signal
+    : message.includes("signal engine") || message.includes("preflight") || message.includes("one-position guard") ? signal
     : ea;
   assert.match(source, pattern, message);
 }
