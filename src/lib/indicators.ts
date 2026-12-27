@@ -62,10 +62,14 @@ export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   const zones = deriveZones(candles, volatility);
   const entryLow = direction === "BUY" ? Math.max(zones.demandZone.low, last.close - volatility * 0.35) : direction === "SELL" ? last.close - volatility * 0.18 : last.close - volatility * 0.18;
   const entryHigh = direction === "BUY" ? last.close + volatility * 0.18 : direction === "SELL" ? Math.min(zones.supplyZone.high, last.close + volatility * 0.35) : last.close + volatility * 0.18;
-  const rawStopLoss = direction === "BUY" ? Math.min(zones.demandZone.low, last.close - volatility * 1.35) : direction === "SELL" ? Math.max(zones.supplyZone.high, last.close + volatility * 1.35) : last.close;\n  const stopLoss = direction === "BUY" ? normalizePriceToTick(rawStopLoss, false) : direction === "SELL" ? normalizePriceToTick(rawStopLoss, true) : rawStopLoss;
+  const rawStopLoss = direction === "BUY" ? Math.min(zones.demandZone.low, last.close - volatility * 1.35) : direction === "SELL" ? Math.max(zones.supplyZone.high, last.close + volatility * 1.35) : last.close;
+  const stopLoss = direction === "BUY" ? normalizePriceToTick(rawStopLoss, false) : direction === "SELL" ? normalizePriceToTick(rawStopLoss, true) : rawStopLoss;
   const sign = direction === "BUY" ? 1 : direction === "SELL" ? -1 : 0;
   const risk = direction === "BUY" ? Math.max(0, entryHigh - stopLoss) : direction === "SELL" ? Math.max(0, stopLoss - entryLow) : 0;
-  const targets = [1, 2, 3].map(r => {\n    const target = last.close + sign * Math.max(volatility * 1.35, risk / 3) * r;\n    return direction === "BUY" ? normalizePriceToTick(target, false) : direction === "SELL" ? normalizePriceToTick(target, true) : target;\n  });
+  const targets = [1, 2, 3].map(r => {
+    const target = last.close + sign * Math.max(volatility * 1.35, risk / 3) * r;
+    return direction === "BUY" ? normalizePriceToTick(target, false) : direction === "SELL" ? normalizePriceToTick(target, true) : target;
+  });
   const riskReward = targets.map(target => risk > 0 ? Math.abs(target - (direction === "BUY" ? entryHigh : entryLow)) / risk : 0);
   const score = Math.max(0, Math.min(95, Math.round(50 + Math.abs(fast[fast.length - 1] - slow[slow.length - 1]) / Math.max(volatility, 1e-9) * 12 + (direction === "BUY" ? momentum - 50 : 50 - momentum) * 0.35)));
   const rationale = [
