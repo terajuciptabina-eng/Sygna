@@ -13,7 +13,11 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  const u=new URL(req.url);
  if(u.pathname==="/health"&&req.method==="GET"){
   const q=await env.DB.prepare("SELECT symbol, timeframe, COUNT(*) AS count, MAX(candle_time) AS latest FROM market_candles GROUP BY symbol,timeframe").all();
-  return json({service:"sygna-mt5-bridge",status:"ok",source:"MT5",symbols:[...SYMBOLS],database:q.results||[]},200,origin);
+  const live=await env.DB.prepare("SELECT symbol,timeframe,bid,ask,tick_time,received_at FROM market_live WHERE symbol='BTCUSD.s' AND timeframe='M15'").first() as Record<string,number>|null;
+  const now=Date.now();
+  const liveAgeSeconds=live?Math.round((now-Number(live.received_at))/1000*10)/10:null;
+  const liveFresh=!!live&&liveAgeSeconds!==null&&liveAgeSeconds>=0&&liveAgeSeconds<=5;
+  return json({service:"sygna-mt5-bridge",status:"ok",source:"MT5",symbols:[...SYMBOLS],database:q.results||[],feed:{status:!live?"NO_LIVE_QUOTE":liveFresh?"LIVE":"STALE",symbol:live?.symbol??null,timeframe:live?.timeframe??null,bid:live?.bid??null,ask:live?.ask??null,brokerTickTime:live?.tick_time??null,receivedAt:live?.received_at??null,ageSeconds:liveAgeSeconds}},200,origin);
  }
  if(u.pathname==="/api/mt5/live"&&req.method==="POST"){
   if(!env.MT5_INGEST_TOKEN||req.headers.get("x-sygna-token")!==env.MT5_INGEST_TOKEN)return json({error:"unauthorized"},401,origin);
@@ -40,10 +44,13 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const candles=(q.results||[]).reverse(),newest=candles.length?Number(candles[candles.length-1].time):0,maxAge=1800;
   const live=await env.DB.prepare("SELECT bar_time AS time,open,high,low,close,volume,bid,ask,tick_time,received_at FROM market_live WHERE symbol=? AND timeframe=?").bind(symbol,tf).first();
   const liveRow=live as (Record<string,number>|null);
-  const liveAgeSeconds=liveRow?Date.now()/1000-Number(liveRow.received_at)/1000:null;
+  const nowMs=Date.now();
+  const liveAgeSeconds=liveRow?(nowMs-Number(liveRow.received_at))/1000:null;
+  const candleAgeSeconds=newest?nowMs/1000-newest:null;
   const brokerClockOffsetSeconds=liveRow?Number(liveRow.tick_time)-Number(liveRow.received_at)/1000:null;
-  const liveStale=!liveRow||liveAgeSeconds===null||!Number.isFinite(liveAgeSeconds)||liveAgeSeconds<0||liveAgeSeconds>5;
-  return json({symbol,timeframe:tf,candles,liveCandle:liveRow&&!liveStale?{time:Number(liveRow.time),open:Number(liveRow.open),high:Number(liveRow.high),low:Number(liveRow.low),close:Number(liveRow.close),volume:Number(liveRow.volume)}:null,livePrice:liveRow&&!liveStale?{bid:Number(liveRow.bid),ask:Number(liveRow.ask),time:Number(liveRow.tick_time)}:null,liveAgeSeconds,liveReceivedAt:liveRow?Number(liveRow.received_at):null,brokerClockOffsetSeconds,liveStale,stale:!newest||Date.now()/1000-newest>maxAge},200,origin);
+  const liveStatusReason=!liveRow?"NO_LIVE_QUOTE":liveAgeSeconds===null||!Number.isFinite(liveAgeSeconds)||liveAgeSeconds<0?"INVALID_RECEIVE_TIME":liveAgeSeconds>5?"QUOTE_NOT_CHANGING":"LIVE";
+  const liveStale=liveStatusReason!=="LIVE";
+  return json({symbol,timeframe:tf,candles,liveCandle:liveRow&&!liveStale?{time:Number(liveRow.time),open:Number(liveRow.open),high:Number(liveRow.high),low:Number(liveRow.low),close:Number(liveRow.close),volume:Number(liveRow.volume)}:null,livePrice:liveRow&&!liveStale?{bid:Number(liveRow.bid),ask:Number(liveRow.ask),time:Number(liveRow.tick_time)}:null,liveAgeSeconds,liveReceivedAt:liveRow?Number(liveRow.received_at):null,brokerClockOffsetSeconds,liveStatusReason,candleAgeSeconds,liveStale,stale:!newest||candleAgeSeconds===null||candleAgeSeconds>maxAge},200,origin);
  }
  return json({error:"not_found"},404,origin);
 }};
