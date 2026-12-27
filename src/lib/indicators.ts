@@ -21,6 +21,14 @@ export function atr(candles: Candle[], period = 14): number {
   const trs = candles.slice(1).map((c, i) => Math.max(c.high - c.low, Math.abs(c.high - candles[i].close), Math.abs(c.low - candles[i].close)));
   return trs.slice(-period).reduce((a, b) => a + b, 0) / Math.min(period, trs.length);
 }
+// JustMarkets BTCUSD.s reports a 0.01 tick size. Match SygnaBTCSignal.mqh:
+ // BUY protective levels round down; SELL protective levels round up.
+export function normalizePriceToTick(price: number, roundUp: boolean, tickSize = 0.01): number {
+  if (!Number.isFinite(price) || !Number.isFinite(tickSize) || tickSize <= 0) return 0;
+  const units = price / tickSize;
+  const roundedUnits = roundUp ? Math.ceil(units - 1e-8) : Math.floor(units + 1e-8);
+  return Number((roundedUnits * tickSize).toFixed(8));
+}
 function deriveZones(candles: Candle[], volatility: number) {
   const recent = candles.slice(-60);
   const pivotHighs: number[] = [], pivotLows: number[] = [];
@@ -54,10 +62,10 @@ export function buildSignal(market: Market, candles: Candle[]): Signal | null {
   const zones = deriveZones(candles, volatility);
   const entryLow = direction === "BUY" ? Math.max(zones.demandZone.low, last.close - volatility * 0.35) : direction === "SELL" ? last.close - volatility * 0.18 : last.close - volatility * 0.18;
   const entryHigh = direction === "BUY" ? last.close + volatility * 0.18 : direction === "SELL" ? Math.min(zones.supplyZone.high, last.close + volatility * 0.35) : last.close + volatility * 0.18;
-  const stopLoss = direction === "BUY" ? Math.min(zones.demandZone.low, last.close - volatility * 1.35) : direction === "SELL" ? Math.max(zones.supplyZone.high, last.close + volatility * 1.35) : last.close;
+  const rawStopLoss = direction === "BUY" ? Math.min(zones.demandZone.low, last.close - volatility * 1.35) : direction === "SELL" ? Math.max(zones.supplyZone.high, last.close + volatility * 1.35) : last.close;\n  const stopLoss = direction === "BUY" ? normalizePriceToTick(rawStopLoss, false) : direction === "SELL" ? normalizePriceToTick(rawStopLoss, true) : rawStopLoss;
   const sign = direction === "BUY" ? 1 : direction === "SELL" ? -1 : 0;
   const risk = direction === "BUY" ? Math.max(0, entryHigh - stopLoss) : direction === "SELL" ? Math.max(0, stopLoss - entryLow) : 0;
-  const targets = [1, 2, 3].map(r => last.close + sign * Math.max(volatility * 1.35, risk / 3) * r);
+  const targets = [1, 2, 3].map(r => {\n    const target = last.close + sign * Math.max(volatility * 1.35, risk / 3) * r;\n    return direction === "BUY" ? normalizePriceToTick(target, false) : direction === "SELL" ? normalizePriceToTick(target, true) : target;\n  });
   const riskReward = targets.map(target => risk > 0 ? Math.abs(target - (direction === "BUY" ? entryHigh : entryLow)) / risk : 0);
   const score = Math.max(0, Math.min(95, Math.round(50 + Math.abs(fast[fast.length - 1] - slow[slow.length - 1]) / Math.max(volatility, 1e-9) * 12 + (direction === "BUY" ? momentum - 50 : 50 - momentum) * 0.35)));
   const rationale = [
