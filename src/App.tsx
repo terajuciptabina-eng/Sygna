@@ -29,19 +29,19 @@ export default function App() {
   const price = candles[candles.length - 1]?.close;
   const previous = candles[candles.length - 2]?.close;
   const change = price && previous ? (price - previous) / previous * 100 : 0;
-  const load = useCallback(async () => {
-    setDemoMode(false); setBusy(true); setError(""); setFeed("connecting");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) { setDemoMode(false); setBusy(true); setError(""); if (!candles.length) setFeed("connecting"); }
     try {
       const data = await fetchMarketCandles(market, interval);
       setCandles(data); setUpdated(Date.now()); setFeed("live");
     } catch (e) {
-      setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable");
-    } finally { setBusy(false); }
-  }, [market, interval]);
+      if (!silent) { setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable"); }
+    } finally { if (!silent) setBusy(false); }
+  }, [market, interval, candles.length]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     if (demoMode) return;
-    const timer = window.setInterval(() => { void load(); }, 15000);
+    const timer = window.setInterval(() => { void load(true); }, 1500);
     return () => window.clearInterval(timer);
   }, [load, demoMode]);
   useEffect(() => {
