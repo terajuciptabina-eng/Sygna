@@ -1,5 +1,5 @@
 #property strict
-#property version "1.24"
+#property version "1.25"
 #property description "SYGNA JustMarkets BTCUSD.s M15 candle bridge. Data only."
 input string SygnaEndpoint="https://sygna-mt5-bridge.terajuciptabina.workers.dev/api/mt5/candles";
 input string SygnaLiveEndpoint="https://sygna-mt5-bridge.terajuciptabina.workers.dev/api/mt5/live";
@@ -10,7 +10,8 @@ input int SendEverySeconds=1;
 input int InitialHistoryCandles=120;
 datetime lastSentBar=0;
 ulong lastLiveDiagnosticMs=0;
-ulong lastTimerHeartbeatMs=0;
+bool liveAcceptedLogged=false;
+bool liveFeedWasFailing=false;
 ulong lastLiveAttemptMs=0;
 void LiveDiagnostic(string message){ulong now=GetTickCount64();if(lastLiveDiagnosticMs==0||now-lastLiveDiagnosticMs>=30000){Print("SYGNA LIVE FEED DIAGNOSTIC | ",message);lastLiveDiagnosticMs=now;}}
 string ActiveSymbol(){return SygnaSymbol;}
@@ -20,8 +21,14 @@ bool PostPayload(string endpoint,string body,string label){
  char data[],result[];StringToCharArray(body,data,0,WHOLE_ARRAY,CP_UTF8);ArrayResize(data,ArraySize(data)-1);
  string headers="Content-Type: application/json\r\nx-sygna-token: "+SygnaToken+"\r\n";string responseHeaders;ResetLastError();
  int status=WebRequest("POST",endpoint,headers,20000,data,result,responseHeaders);
- if(status==202){Print("SYGNA accepted ",label," response=",CharArrayToString(result));return true;}
- Print("SYGNA HTTP=",status," MT5 error=",GetLastError()," response=",CharArrayToString(result));return false;
+ if(status==202){
+  if(label=="live tick snapshot"){
+   if(!liveAcceptedLogged||liveFeedWasFailing)Print("SYGNA LIVE FEED | ",(liveFeedWasFailing?"recovered":"connected")," response=",CharArrayToString(result));
+   liveAcceptedLogged=true;liveFeedWasFailing=false;
+  }else Print("SYGNA accepted ",label," response=",CharArrayToString(result));
+  return true;
+ }
+ if(label=="live tick snapshot")liveFeedWasFailing=true;Print("SYGNA HTTP=",status," MT5 error=",GetLastError()," response=",CharArrayToString(result));return false;
 }
 bool PostLiveSnapshot()
 {
@@ -58,8 +65,6 @@ bool TryPostLiveSnapshot()
 }
 void OnTick(){TryPostLiveSnapshot();}
 void OnTimer(){
- ulong now=GetTickCount64();
- if(lastTimerHeartbeatMs==0||now-lastTimerHeartbeatMs>=30000){Print("SYGNA BRIDGE TIMER | active | uptime_ms=",now," symbol=",ActiveSymbol()," timeframe=",Tf()," endpoint=",SygnaLiveEndpoint);lastTimerHeartbeatMs=now;}
  TryPostLiveSnapshot();
  MqlRates r[];ArraySetAsSeries(r,true);
  if(lastSentBar==0){
