@@ -8,6 +8,8 @@ export default function MarketChart({ candles, signal, market, interval }: Props
   const candleRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const forecastRef = useRef<ISeriesApi<"Line"> | null>(null);
   const priceLinesRef = useRef<ReturnType<ISeriesApi<"Candlestick">["createPriceLine"]>[]>([]);
+  const initialFitDone = useRef(false);
+  const viewKeyRef = useRef<string>("");
   useEffect(() => {
     if (!host.current) return;
     const chart = createChart(host.current, { width: host.current.clientWidth, height: 360,
@@ -24,6 +26,13 @@ export default function MarketChart({ candles, signal, market, interval }: Props
   }, []);
   useEffect(() => {
     if (!candleRef.current || !candles.length) return;
+    const chart = chartRef.current;
+    const timeScale = chart?.timeScale();
+    const nextViewKey = `${market}:${interval}`;
+    const viewChanged = viewKeyRef.current !== nextViewKey;
+    const savedRange = !viewChanged && initialFitDone.current
+      ? timeScale?.getVisibleLogicalRange() ?? null
+      : null;
     const data: CandlestickData<Time>[] = candles.map(c => ({ time: c.time as Time, open: c.open, high: c.high, low: c.low, close: c.close }));
     candleRef.current.setData(data);
     priceLinesRef.current.forEach(line => candleRef.current?.removePriceLine(line));
@@ -53,7 +62,16 @@ export default function MarketChart({ candles, signal, market, interval }: Props
         signal.targets.forEach((price,i)=>line(price,"#2dd4a7",`TP${i+1}`,LineStyle.Dashed));
       }
     } else forecastRef.current?.setData([]);
-    chartRef.current?.timeScale().fitContent();
+    if (timeScale) {
+      if (!initialFitDone.current || viewChanged) {
+        timeScale.fitContent();
+        initialFitDone.current = true;
+        viewKeyRef.current = nextViewKey;
+      } else if (savedRange) {
+        // Data refreshes must not override the user's zoom or horizontal scroll.
+        timeScale.setVisibleLogicalRange(savedRange);
+      }
+    }
   }, [candles, signal, market, interval]);
   return <div className="chart-host" ref={host} aria-label={`${market} candlestick chart with demand, supply, entry, stop-loss and take-profit levels`} />;
 }
