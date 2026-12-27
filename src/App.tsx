@@ -19,6 +19,7 @@ function makeDemoCandles(): Candle[] {
 export default function App() {
   const market: Market = "BTCUSD";
   const [candles, setCandles] = useState<Candle[]>([]);
+  const [livePrice, setLivePrice] = useState<{bid:number;ask:number;time:number}|null>(null);
   const [feed, setFeed] = useState<FeedState>("connecting");
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<number | null>(null);
@@ -26,14 +27,14 @@ export default function App() {
   const [demoMode, setDemoMode] = useState(false);
   const interval = "15m";
   const signal = useMemo(() => buildSignal(market, candles), [market, candles]);
-  const price = candles[candles.length - 1]?.close;
+  const price = livePrice?.bid ?? candles[candles.length - 1]?.close;
   const previous = candles[candles.length - 2]?.close;
   const change = price && previous ? (price - previous) / previous * 100 : 0;
   const load = useCallback(async (silent = false) => {
     if (!silent) { setDemoMode(false); setBusy(true); setError(""); if (!candles.length) setFeed("connecting"); }
     try {
       const data = await fetchMarketCandles(market, interval);
-      setCandles(data); setUpdated(Date.now()); setFeed("live");
+      setCandles(data.candles); setLivePrice(data.livePrice); setUpdated(Date.now()); setFeed("live");
     } catch (e) {
       if (!silent) { setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable"); }
     } finally { if (!silent) setBusy(false); }
@@ -62,6 +63,7 @@ export default function App() {
   }, [demoMode]);
   function startDemo() {
     setCandles(makeDemoCandles());
+    setLivePrice(null);
     setUpdated(Date.now());
     setFeed("demo");
     setDemoMode(true);
@@ -83,7 +85,7 @@ export default function App() {
     </nav>
     {error && <div className="notice"><CircleHelp size={16}/><span>{error}</span><button onClick={() => void load()}>Retry</button></div>}
     <section className="metrics-grid">
-      <article className="metric-card"><span className="metric-label">LAST MT5 PRICE</span><strong className="price-value">{price ? "$" + format(price) : "—"}</strong><span className={change >= 0 ? "change positive" : "change negative"}>{change >= 0 ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>} {price ? change.toFixed(2) + "% · last candle" : "Awaiting MT5 feed"}</span></article>
+      <article className="metric-card"><span className="metric-label">LAST MT5 PRICE</span><strong className="price-value">{price ? "$" + format(price) : "—"}</strong><span className={change >= 0 ? "change positive" : "change negative"}>{change >= 0 ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>} {price ? change.toFixed(2) + (livePrice ? "% · live bid" : "% · last candle") : "Awaiting MT5 feed"}</span></article>
       <article className="metric-card"><span className="metric-label">DIRECTIONAL BIAS</span><strong className={`bias-value ${directionClass}`}>{signal?.direction ?? "ANALYSING"}</strong><span className="metric-foot">Rule-based technical assessment</span></article>
       <article className="metric-card"><span className="metric-label">SETUP QUALITY SCORE</span><strong className="score-value">{signal ? signal.score + "/100" : "—"}</strong><span className="metric-foot">Not a probability of profit</span></article>
       <article className="metric-card"><span className="metric-label">MARKET DATA</span><strong className={`data-value ${feed}`}>{feedText}</strong><span className="metric-foot">{updated ? "Updated " + new Date(updated).toLocaleTimeString() : "No timestamp yet"}</span></article>
