@@ -69,6 +69,87 @@ bool SygnaPositionBlocksEntry(const string symbol,const ulong magic,
    return false;
 }
 
+
+void SygnaDeleteChartObjects(const string prefix)
+{
+   for(int i=ObjectsTotal(0,0,-1)-1;i>=0;i--)
+   {
+      string name=ObjectName(0,i,0,-1);
+      if(StringFind(name,prefix)==0) ObjectDelete(0,name);
+   }
+}
+
+void SygnaDrawZone(const string name,const string label,const datetime leftTime,
+   const datetime rightTime,const double low,const double high,const color zoneColor)
+{
+   if(low<=0.0 || high<=low || leftTime<=0 || rightTime<=leftTime) return;
+   if(ObjectFind(0,name)>=0) ObjectDelete(0,name);
+   if(!ObjectCreate(0,name,OBJ_RECTANGLE,0,leftTime,high,rightTime,low))
+   {
+      PrintFormat("SYGNA CHART | cannot create zone %s; error=%d",name,GetLastError());
+      return;
+   }
+   ObjectSetInteger(0,name,OBJPROP_COLOR,zoneColor);
+   ObjectSetInteger(0,name,OBJPROP_STYLE,STYLE_SOLID);
+   ObjectSetInteger(0,name,OBJPROP_WIDTH,1);
+   ObjectSetInteger(0,name,OBJPROP_FILL,true);
+   ObjectSetInteger(0,name,OBJPROP_BACK,true);
+   ObjectSetInteger(0,name,OBJPROP_SELECTABLE,false);
+   ObjectSetInteger(0,name,OBJPROP_HIDDEN,true);
+   string textName=name+"_LABEL";
+   if(ObjectFind(0,textName)>=0) ObjectDelete(0,textName);
+   if(ObjectCreate(0,textName,OBJ_TEXT,0,rightTime,(low+high)*0.5))
+   {
+      ObjectSetString(0,textName,OBJPROP_TEXT,label);
+      ObjectSetString(0,textName,OBJPROP_FONT,"Arial");
+      ObjectSetInteger(0,textName,OBJPROP_FONTSIZE,8);
+      ObjectSetInteger(0,textName,OBJPROP_COLOR,zoneColor);
+      ObjectSetInteger(0,textName,OBJPROP_ANCHOR,ANCHOR_LEFT);
+      ObjectSetInteger(0,textName,OBJPROP_SELECTABLE,false);
+      ObjectSetInteger(0,textName,OBJPROP_HIDDEN,true);
+   }
+}
+
+void SygnaDrawLevels(const string symbol,const ENUM_TIMEFRAMES tf,const MqlRates &rates[],
+   const int count,const string side,const double demandLow,const double demandHigh,
+   const double supplyLow,const double supplyHigh,const double entryLow,const double entryHigh,
+   const double stop,const double tp1,const double tp2,const double tp3)
+{
+   if(_Symbol!=symbol || _Period!=tf || count<2) return;
+   string prefix="SYGNA_M15_";
+   SygnaDeleteChartObjects(prefix);
+   int seconds=PeriodSeconds(tf);
+   if(seconds<=0) seconds=900;
+   datetime left=rates[MathMax(0,count-60)].time;
+   datetime right=TimeCurrent()+seconds*24;
+   SygnaDrawZone(prefix+"DEMAND","DEMAND",left,right,demandLow,demandHigh,clrMediumSeaGreen);
+   SygnaDrawZone(prefix+"SUPPLY","SUPPLY",left,right,supplyLow,supplyHigh,clrIndianRed);
+   if(side!="WAIT")
+   {
+      SygnaDrawZone(prefix+"ENTRY","ENTRY "+side,left,right,entryLow,entryHigh,clrMediumPurple);
+      // Explicit price levels make SL and targets readable in the MT5 chart.
+      double levels[4]={stop,tp1,tp2,tp3};
+      string labels[4]={"STOP LOSS","TAKE PROFIT 1","TAKE PROFIT 2","TAKE PROFIT 3"};
+      color colors[4]={clrTomato,clrMediumSeaGreen,clrMediumSeaGreen,clrMediumSeaGreen};
+      for(int i=0;i<4;i++)
+      {
+         string lineName=prefix+"LEVEL_"+IntegerToString(i);
+         if(ObjectCreate(0,lineName,OBJ_HLINE,0,0,levels[i]))
+         {
+            ObjectSetInteger(0,lineName,OBJPROP_COLOR,colors[i]);
+            ObjectSetInteger(0,lineName,OBJPROP_STYLE,STYLE_DASH);
+            ObjectSetInteger(0,lineName,OBJPROP_WIDTH,1);
+            ObjectSetInteger(0,lineName,OBJPROP_SELECTABLE,false);
+            ObjectSetInteger(0,lineName,OBJPROP_HIDDEN,true);
+            ObjectSetString(0,lineName,OBJPROP_TEXT,labels[i]);
+         }
+      }
+   }
+   ChartRedraw(0);
+   PrintFormat("SYGNA CHART | zones drawn on %s %s | demand=%.2f..%.2f supply=%.2f..%.2f",
+      symbol,EnumToString(tf),demandLow,demandHigh,supplyLow,supplyHigh);
+}
+
 bool SygnaAttemptExists(const string symbol,const datetime bar)
 {
    string key=StringFormat("SYGNA_ATTEMPT_%I64d_%s_%I64d",AccountInfoInteger(ACCOUNT_LOGIN),symbol,(long)bar);
@@ -217,6 +298,7 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    double step=MathMax(atr*1.35,risk/3.0),t1=last+sgn*step,t2=last+sgn*step*2.0,t3=last+sgn*step*3.0;
    if(side=="BUY"){t1=SygnaNormalizePrice(symbol,t1,false);t2=SygnaNormalizePrice(symbol,t2,false);t3=SygnaNormalizePrice(symbol,t3,false);}
    if(side=="SELL"){t1=SygnaNormalizePrice(symbol,t1,true);t2=SygnaNormalizePrice(symbol,t2,true);t3=SygnaNormalizePrice(symbol,t3,true);}
+   SygnaDrawLevels(symbol,tf,r,n,side,dl,dh,slz,sh,el,eh,stop,t1,t2,t3);
    int d=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
    PrintFormat("SYGNA M15 SIGNAL | %s | %s | heuristic score only; not win probability",TimeToString(r[n-1].time,TIME_DATE|TIME_MINUTES),side);
    PrintFormat("SYGNA INDICATORS | EMA20=%.*f EMA50=%.*f RSI14=%.2f ATR14=%.*f",d,e20,d,e50,rsi,d,atr);
