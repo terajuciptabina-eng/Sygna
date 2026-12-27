@@ -9,6 +9,8 @@ input ENUM_TIMEFRAMES SygnaTimeframe=PERIOD_M15;
 input int SendEverySeconds=1;
 input int InitialHistoryCandles=120;
 datetime lastSentBar=0;
+datetime lastLiveDiagnostic=0;
+void LiveDiagnostic(string message){datetime now=TimeCurrent();if(lastLiveDiagnostic==0||now-lastLiveDiagnostic>=30){Print("SYGNA LIVE FEED DIAGNOSTIC | ",message);lastLiveDiagnostic=now;}}
 string ActiveSymbol(){return SygnaSymbol;}
 string Tf(){if(SygnaTimeframe==PERIOD_M15)return "M15";if(SygnaTimeframe==PERIOD_H1)return "H1";if(SygnaTimeframe==PERIOD_H4)return "H4";if(SygnaTimeframe==PERIOD_D1)return "D1";return "";}
 string CandleJson(MqlRates &b){return StringFormat("{\"symbol\":\"%s\",\"timeframe\":\"%s\",\"time\":%I64d,\"open\":%.8f,\"high\":%.8f,\"low\":%.8f,\"close\":%.8f,\"volume\":%I64d}",ActiveSymbol(),Tf(),(long)b.time,b.open,b.high,b.low,b.close,(long)b.tick_volume);}
@@ -23,9 +25,13 @@ bool PostLiveSnapshot()
 {
  MqlRates current[];
  ArraySetAsSeries(current,true);
- if(CopyRates(ActiveSymbol(),SygnaTimeframe,0,1,current)!=1)return false;
+ ResetLastError();
+ int copied=CopyRates(ActiveSymbol(),SygnaTimeframe,0,1,current);
+ if(copied!=1){LiveDiagnostic(StringFormat("CopyRates failed | copied=%d error=%d",copied,GetLastError()));return false;}
  MqlTick tick;
- if(!SymbolInfoTick(ActiveSymbol(),tick)||tick.bid<=0||tick.ask<tick.bid||tick.time<=0)return false;
+ ResetLastError();
+ if(!SymbolInfoTick(ActiveSymbol(),tick)){LiveDiagnostic(StringFormat("SymbolInfoTick failed | error=%d",GetLastError()));return false;}
+ if(tick.bid<=0||tick.ask<tick.bid||tick.time<=0){LiveDiagnostic(StringFormat("Invalid tick | bid=%.8f ask=%.8f tick_time=%I64d",tick.bid,tick.ask,(long)tick.time));return false;}
  MqlRates bar=current[0];
  string body=StringFormat("{\"symbol\":\"%s\",\"timeframe\":\"%s\",\"time\":%I64d,\"open\":%.8f,\"high\":%.8f,\"low\":%.8f,\"close\":%.8f,\"volume\":%I64d,\"bid\":%.8f,\"ask\":%.8f,\"tick_time\":%I64d}",
    ActiveSymbol(),Tf(),(long)bar.time,bar.open,bar.high,bar.low,bar.close,(long)bar.tick_volume,tick.bid,tick.ask,(long)tick.time);
@@ -37,7 +43,7 @@ int OnInit(){
  if(s!="BTCUSD.s"||SygnaTimeframe!=PERIOD_M15||Tf()!="M15"){Print("SYGNA unsupported symbol/timeframe: ",s," ",Tf());return INIT_PARAMETERS_INCORRECT;}
  if(SygnaToken==""||SygnaToken=="SET_YOUR_WORKER_SECRET"){Print("SYGNA bridge blocked: configure the Worker ingest token in EA inputs.");return INIT_PARAMETERS_INCORRECT;}
  if(!SymbolSelect(s,true))return INIT_FAILED;
- EventSetTimer(MathMax(1,SendEverySeconds));Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; live tick + candle feed; no orders.");return INIT_SUCCEEDED;
+ if(!EventSetTimer(MathMax(1,SendEverySeconds))){Print("SYGNA bridge timer failed | error=",GetLastError());return INIT_FAILED;}Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; live tick + candle feed; no orders.");return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason){EventKillTimer();}
 void OnTimer(){
