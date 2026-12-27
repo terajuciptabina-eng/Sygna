@@ -1,6 +1,6 @@
 import type { Candle, Market } from "../types";
 export type LiveQuote = { bid: number; ask: number; time: number };
-export type MarketSnapshot = { candles: Candle[]; livePrice: LiveQuote | null };
+export type MarketSnapshot = { candles: Candle[]; livePrice: LiveQuote | null; liveStale: boolean };
 const API = (import.meta.env.VITE_MARKET_API_BASE || "").replace(/\/$/, "");
 const SYMBOLS: Record<Market,string> = { BTCUSD:"BTCUSD.s" };
 export async function fetchMarketCandles(market:Market, interval="15m", limit=300):Promise<MarketSnapshot> {
@@ -17,6 +17,6 @@ export async function fetchMarketCandles(market:Market, interval="15m", limit=30
    if(!last || p.liveCandle.time>last.time) merged.push(p.liveCandle);
    else if(p.liveCandle.time===last.time) merged[merged.length-1]=p.liveCandle;
  }
- return { candles: merged, livePrice: p.liveStale ? null : p.livePrice ?? null };
+ return { candles: merged, livePrice: p.liveStale ? null : p.livePrice ?? null, liveStale: Boolean(p.liveStale) };
 }
 export function marketLabel(_market:Market){return "Bitcoin / USD · JustMarkets";}
