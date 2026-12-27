@@ -26,7 +26,7 @@ bool PostLiveSnapshot()
  MqlTick tick;
  if(!SymbolInfoTick(ActiveSymbol(),tick)||tick.bid<=0||tick.ask<tick.bid||tick.time<=0)return false;
  MqlRates bar=current[0];
- string body=StringFormat("{\\"symbol\\":\\"%s\\",\\"timeframe\\":\\"%s\\",\\"time\\":%I64d,\\"open\\":%.8f,\\"high\\":%.8f,\\"low\\":%.8f,\\"close\\":%.8f,\\"volume\\":%I64d,\\"bid\\":%.8f,\\"ask\\":%.8f,\\"tick_time\\":%I64d}",
+ string body=StringFormat("{\"symbol\":\"%s\",\"timeframe\":\"%s\",\"time\":%I64d,\"open\":%.8f,\"high\":%.8f,\"low\":%.8f,\"close\":%.8f,\"volume\":%I64d,\"bid\":%.8f,\"ask\":%.8f,\"tick_time\":%I64d}",
    ActiveSymbol(),Tf(),(long)bar.time,bar.open,bar.high,bar.low,bar.close,(long)bar.tick_volume,tick.bid,tick.ask,(long)tick.time);
  return PostPayload(body,"live tick snapshot");
 }
