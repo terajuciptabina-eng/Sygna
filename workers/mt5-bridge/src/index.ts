@@ -19,7 +19,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(!env.MT5_INGEST_TOKEN||req.headers.get("x-sygna-token")!==env.MT5_INGEST_TOKEN)return json({error:"unauthorized"},401,origin);
   let bar:LiveBar;try{bar=await req.json() as LiveBar}catch{return json({error:"invalid_json"},400,origin)}
   if(!validLiveBar(bar))return json({error:"invalid_live_bar"},422,origin);
-  await env.DB.prepare("INSERT INTO market_live (symbol,timeframe,bar_time,open,high,low,close,volume,bid,ask,tick_time,received_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(symbol,timeframe) DO UPDATE SET bar_time=excluded.bar_time,open=excluded.open,high=excluded.high,low=excluded.low,close=excluded.close,volume=excluded.volume,bid=excluded.bid,ask=excluded.ask,tick_time=excluded.tick_time,received_at=excluded.received_at")
+  await env.DB.prepare("INSERT INTO market_live (symbol,timeframe,bar_time,open,high,low,close,volume,bid,ask,tick_time,received_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(symbol,timeframe) DO UPDATE SET bar_time=excluded.bar_time,open=excluded.open,high=excluded.high,low=excluded.low,close=excluded.close,volume=excluded.volume,bid=excluded.bid,ask=excluded.ask,tick_time=excluded.tick_time,received_at=CASE WHEN excluded.tick_time>market_live.tick_time OR excluded.bid!=market_live.bid OR excluded.ask!=market_live.ask THEN excluded.received_at ELSE market_live.received_at END")
    .bind(bar.symbol,bar.timeframe,bar.time,bar.open,bar.high,bar.low,bar.close,bar.volume??0,bar.bid,bar.ask,bar.tick_time,Date.now()).run();
   return json({accepted:true,symbol:bar.symbol,timeframe:bar.timeframe,bar_time:bar.time,tick_time:bar.tick_time},202,origin);
  }
@@ -40,9 +40,10 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const candles=(q.results||[]).reverse(),newest=candles.length?Number(candles[candles.length-1].time):0,maxAge=1800;
   const live=await env.DB.prepare("SELECT bar_time AS time,open,high,low,close,volume,bid,ask,tick_time,received_at FROM market_live WHERE symbol=? AND timeframe=?").bind(symbol,tf).first();
   const liveRow=live as (Record<string,number>|null);
-  const liveAgeSeconds=liveRow?Math.max(0,Date.now()/1000-Number(liveRow.tick_time)):null;
-  const liveStale=!liveRow||liveAgeSeconds===null||!Number.isFinite(liveAgeSeconds)||liveAgeSeconds>5;
-  return json({symbol,timeframe:tf,candles,liveCandle:liveRow&&!liveStale?{time:Number(liveRow.time),open:Number(liveRow.open),high:Number(liveRow.high),low:Number(liveRow.low),close:Number(liveRow.close),volume:Number(liveRow.volume)}:null,livePrice:liveRow&&!liveStale?{bid:Number(liveRow.bid),ask:Number(liveRow.ask),time:Number(liveRow.tick_time)}:null,liveAgeSeconds,liveReceivedAt:liveRow?Number(liveRow.received_at):null,liveStale,stale:!newest||Date.now()/1000-newest>maxAge},200,origin);
+  const liveAgeSeconds=liveRow?Date.now()/1000-Number(liveRow.received_at)/1000:null;
+  const brokerClockOffsetSeconds=liveRow?Number(liveRow.tick_time)-Number(liveRow.received_at)/1000:null;
+  const liveStale=!liveRow||liveAgeSeconds===null||!Number.isFinite(liveAgeSeconds)||liveAgeSeconds<0||liveAgeSeconds>5;
+  return json({symbol,timeframe:tf,candles,liveCandle:liveRow&&!liveStale?{time:Number(liveRow.time),open:Number(liveRow.open),high:Number(liveRow.high),low:Number(liveRow.low),close:Number(liveRow.close),volume:Number(liveRow.volume)}:null,livePrice:liveRow&&!liveStale?{bid:Number(liveRow.bid),ask:Number(liveRow.ask),time:Number(liveRow.tick_time)}:null,liveAgeSeconds,liveReceivedAt:liveRow?Number(liveRow.received_at):null,brokerClockOffsetSeconds,liveStale,stale:!newest||Date.now()/1000-newest>maxAge},200,origin);
  }
  return json({error:"not_found"},404,origin);
 }};
