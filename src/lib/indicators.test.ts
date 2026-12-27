@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atr, ema, rsi } from "./indicators";
+import { atr, ema, normalizePriceToTick, rsi } from "./indicators";
 import type { Candle } from "../types";
 const closes = Array.from({ length: 70 }, (_, i) => 100 + i);
 const candles: Candle[] = closes.map((close, i) => ({ time: i * 900, open: close - .5, high: close + 1, low: close - 1, close }));
@@ -8,6 +8,12 @@ describe("technical indicators", () => {
   it("returns 100 for a strictly rising RSI series", () => { expect(rsi(closes)).toBe(100); });
   it("returns neutral RSI for a flat market", () => { expect(rsi(Array(20).fill(100))).toBe(50); });
   it("calculates a positive ATR", () => { expect(atr(candles)).toBeGreaterThan(0); });
+  it("rounds BUY and SELL protective levels using the broker tick direction", () => {
+    expect(normalizePriceToTick(100.011, false)).toBe(100.01);
+    expect(normalizePriceToTick(100.011, true)).toBe(100.02);
+    expect(normalizePriceToTick(100.01, false)).toBe(100.01);
+    expect(normalizePriceToTick(100.01, true)).toBe(100.01);
+  });
   it("uses only the latest 120 candles so dashboard calculations match the MT5 sample window", async () => {
     const { buildSignal } = await import("./indicators");
     const series: Candle[] = Array.from({ length: 150 }, (_, i) => {
