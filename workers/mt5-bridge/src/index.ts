@@ -1,5 +1,7 @@
 interface Env { DB:D1Database; MT5_INGEST_TOKEN:string; ALLOWED_ORIGIN?:string }
 type Candle={symbol:string;timeframe:string;time:number;open:number;high:number;low:number;close:number;volume?:number};
+type LiveBar={symbol:string;timeframe:string;time:number;open:number;high:number;low:number;close:number;volume?:number;bid:number;ask:number;tick_time:number};
+const validLiveBar=(b:LiveBar)=>!!b&&SYMBOLS.has(b.symbol)&&b.timeframe==="M15"&&Number.isInteger(b.time)&&Number.isInteger(b.tick_time)&&[b.open,b.high,b.low,b.close,b.bid,b.ask,b.volume??0].every(Number.isFinite)&&b.open>0&&b.close>0&&b.bid>0&&b.ask>=b.bid&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close,b.high);
 const SYMBOLS=new Set(["BTCUSD.s"]);
 const TFS:Record<string,string>={"15m":"M15","M15":"M15"};
 const allowedOrigins=new Set(["https://sygna.hellogomogie.com","https://sygna.pages.dev"]);
@@ -12,6 +14,14 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(u.pathname==="/health"&&req.method==="GET"){
   const q=await env.DB.prepare("SELECT symbol, timeframe, COUNT(*) AS count, MAX(candle_time) AS latest FROM market_candles GROUP BY symbol,timeframe").all();
   return json({service:"sygna-mt5-bridge",status:"ok",source:"MT5",symbols:[...SYMBOLS],database:q.results||[]},200,origin);
+ }
+ if(u.pathname==="/api/mt5/live"&&req.method==="POST"){
+  if(!env.MT5_INGEST_TOKEN||req.headers.get("x-sygna-token")!==env.MT5_INGEST_TOKEN)return json({error:"unauthorized"},401,origin);
+  let bar:LiveBar;try{bar=await req.json() as LiveBar}catch{return json({error:"invalid_json"},400,origin)}
+  if(!validLiveBar(bar))return json({error:"invalid_live_bar"},422,origin);
+  await env.DB.prepare("INSERT INTO market_live (symbol,timeframe,bar_time,open,high,low,close,volume,bid,ask,tick_time,received_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(symbol,timeframe) DO UPDATE SET bar_time=excluded.bar_time,open=excluded.open,high=excluded.high,low=excluded.low,close=excluded.close,volume=excluded.volume,bid=excluded.bid,ask=excluded.ask,tick_time=excluded.tick_time,received_at=excluded.received_at")
+   .bind(bar.symbol,bar.timeframe,bar.time,bar.open,bar.high,bar.low,bar.close,bar.volume??0,bar.bid,bar.ask,bar.tick_time,Date.now()).run();
+  return json({accepted:true,symbol:bar.symbol,timeframe:bar.timeframe,bar_time:bar.time,tick_time:bar.tick_time},202,origin);
  }
  if(u.pathname==="/api/mt5/candles"&&req.method==="POST"){
   if(!env.MT5_INGEST_TOKEN||req.headers.get("x-sygna-token")!==env.MT5_INGEST_TOKEN)return json({error:"unauthorized"},401,origin);
@@ -28,7 +38,10 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(!SYMBOLS.has(symbol)||!tf)return json({error:"unsupported_symbol_or_timeframe"},400,origin);
   const q=await env.DB.prepare("SELECT candle_time AS time,open,high,low,close,volume FROM market_candles WHERE symbol=? AND timeframe=? ORDER BY candle_time DESC LIMIT ?").bind(symbol,tf,limit).all();
   const candles=(q.results||[]).reverse(),newest=candles.length?Number(candles[candles.length-1].time):0,maxAge=1800;
-  return json({symbol,timeframe:tf,candles,stale:!newest||Date.now()/1000-newest>maxAge},200,origin);
+  const live=await env.DB.prepare("SELECT bar_time AS time,open,high,low,close,volume,bid,ask,tick_time,received_at FROM market_live WHERE symbol=? AND timeframe=?").bind(symbol,tf).first();
+  const liveRow=live as (Record<string,number>|null);
+  const liveStale=!liveRow||Date.now()-Number(liveRow.received_at)>5000;
+  return json({symbol,timeframe:tf,candles,liveCandle:liveRow&&!liveStale?{time:Number(liveRow.time),open:Number(liveRow.open),high:Number(liveRow.high),low:Number(liveRow.low),close:Number(liveRow.close),volume:Number(liveRow.volume)}:null,livePrice:liveRow&&!liveStale?{bid:Number(liveRow.bid),ask:Number(liveRow.ask),time:Number(liveRow.tick_time)}:null,liveStale,stale:!newest||Date.now()/1000-newest>maxAge},200,origin);
  }
  return json({error:"not_found"},404,origin);
 }};
