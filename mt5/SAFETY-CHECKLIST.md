@@ -8,8 +8,9 @@ Status date: 2026-12-27
 - [x] Broker server restricted to JustMarkets-Live6.
 - [x] Account currency restricted to USD.
 - [x] Fixed volume restricted to 0.01 lot.
-- [x] Reference risk balance fixed at USD 180.
-- [x] Per-trade risk ceiling limited to 0.25% of USD 180 (USD 0.45).
+- [x] Per-trade risk reference is the persisted broker-day opening account balance, reconstructed from balance, realized deal P/L, fees and external cash flows.
+- [x] Reference balance is snapshotted once per broker day and does not move with intraday balance changes; it is migrated safely from the previous fixed-reference build.
+- [x] Per-trade risk ceiling limited to 0.25% of the broker-day opening balance.
 - [x] Daily equity-loss ceiling limited to 1.0% of reconstructed broker-day start equity.
 - [x] Maximum spread limited to 500 points.
 - [x] Owner has explicitly authorized live trading for this scope; this does not waive technical safety gates.
@@ -23,7 +24,7 @@ Status date: 2026-12-27
 - [x] Execution path requires full-fill retcode/volume and verifies resulting position plus broker-side SL/TP.
 - [x] Execution path rejects if broker symbol filling-policy selection fails.
 - [x] If a confirmed fill lacks expected SL/TP, execution path attempts emergency close and verifies whether the position remains open; failed/ambiguous close is escalated for immediate terminal intervention.
-- [x] Daily equity baseline, external cash-flow adjustment and daily lock are persisted in terminal Global Variables; incomplete state fails closed.
+- [x] Daily equity baseline, dynamic broker-day opening-balance reference, external cash-flow adjustment and daily lock are persisted in terminal Global Variables; incomplete state fails closed.
 - [x] Existing BTCUSD.s position blocks another entry account-wide.
 - [ ] Add and validate a separate free-margin reserve threshold; current code only requires calculated margin not to exceed free margin.
 - [ ] Review and test concurrent EA-instance/manual-order race around exposure and attempt-marker checks.
@@ -52,7 +53,7 @@ Reject every new entry if any of the following applies:
 - invalid or stale quote, unavailable calculation or unknown state;
 - spread above 500 points;
 - invalid SL/TP, tick size or stops/freeze constraints;
-- calculated stop-loss risk exceeds USD 0.45;
+- calculated stop-loss risk exceeds 0.25% of the persisted broker-day opening balance;
 - margin calculation fails or required margin exceeds free margin;
 - daily loss lock is active or daily baseline unavailable;
 - any BTCUSD.s position already exists;
