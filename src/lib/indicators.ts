@@ -40,6 +40,9 @@ function deriveZones(candles: Candle[], volatility: number) {
   return { demandZone: demand, supplyZone: supply, support: demandBase, resistance: supplyBase };
 }
 export function buildSignal(market: Market, candles: Candle[]): Signal | null {
+  // Match SygnaBTCSignal.mqh: exactly the latest 120 fully closed M15 candles.
+  // Callers must not append the currently-forming bridge candle.
+  candles = candles.slice(-120);
   if (candles.length < 55) return null;
   if (candles.some(c => ![c.time, c.open, c.high, c.low, c.close].every(Number.isFinite) || c.open <= 0 || c.close <= 0 || c.high < Math.max(c.open, c.close, c.low) || c.low > Math.min(c.open, c.close, c.high))) return null;
   const closes = candles.map(c => c.close), fast = ema(closes, 20), slow = ema(closes, 50);
