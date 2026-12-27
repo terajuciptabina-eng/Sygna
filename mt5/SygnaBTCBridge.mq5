@@ -1,5 +1,5 @@
 #property strict
-#property version "1.23"
+#property version "1.24"
 #property description "SYGNA JustMarkets BTCUSD.s M15 candle bridge. Data only."
 input string SygnaEndpoint="https://sygna-mt5-bridge.terajuciptabina.workers.dev/api/mt5/candles";
 input string SygnaLiveEndpoint="https://sygna-mt5-bridge.terajuciptabina.workers.dev/api/mt5/live";
@@ -45,7 +45,8 @@ int OnInit(){
  if(s!="BTCUSD.s"||SygnaTimeframe!=PERIOD_M15||Tf()!="M15"){Print("SYGNA unsupported symbol/timeframe: ",s," ",Tf());return INIT_PARAMETERS_INCORRECT;}
  if(SygnaToken==""||SygnaToken=="SET_YOUR_WORKER_SECRET"){Print("SYGNA bridge blocked: configure the Worker ingest token in EA inputs.");return INIT_PARAMETERS_INCORRECT;}
  if(!SymbolSelect(s,true))return INIT_FAILED;
- if(!EventSetTimer(MathMax(1,SendEverySeconds))){Print("SYGNA bridge timer failed | error=",GetLastError());return INIT_FAILED;}Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; live tick + candle feed; no orders.");return INIT_SUCCEEDED;
+ int timerMs=1000*MathMax(1,SendEverySeconds);
+ if(!EventSetMillisecondTimer(timerMs)){Print("SYGNA bridge millisecond timer failed | interval_ms=",timerMs," error=",GetLastError());return INIT_FAILED;}Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; live tick + candle feed; no orders.");return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason){EventKillTimer();}
 bool TryPostLiveSnapshot()
