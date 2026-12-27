@@ -1,5 +1,5 @@
 #property strict
-#property version "1.22"
+#property version "1.23"
 #property description "SYGNA JustMarkets BTCUSD.s M15 candle bridge. Data only."
 input string SygnaEndpoint="https://sygna-mt5-bridge.terajuciptabina.workers.dev/api/mt5/candles";
 input string SygnaLiveEndpoint="https://sygna-mt5-bridge.terajuciptabina.workers.dev/api/mt5/live";
@@ -11,6 +11,7 @@ input int InitialHistoryCandles=120;
 datetime lastSentBar=0;
 datetime lastLiveDiagnostic=0;
 datetime lastTimerHeartbeat=0;
+ulong lastLiveAttemptMs=0;
 void LiveDiagnostic(string message){datetime now=TimeCurrent();if(lastLiveDiagnostic==0||now-lastLiveDiagnostic>=30){Print("SYGNA LIVE FEED DIAGNOSTIC | ",message);lastLiveDiagnostic=now;}}
 string ActiveSymbol(){return SygnaSymbol;}
 string Tf(){if(SygnaTimeframe==PERIOD_M15)return "M15";if(SygnaTimeframe==PERIOD_H1)return "H1";if(SygnaTimeframe==PERIOD_H4)return "H4";if(SygnaTimeframe==PERIOD_D1)return "D1";return "";}
@@ -47,10 +48,18 @@ int OnInit(){
  if(!EventSetTimer(MathMax(1,SendEverySeconds))){Print("SYGNA bridge timer failed | error=",GetLastError());return INIT_FAILED;}Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; live tick + candle feed; no orders.");return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason){EventKillTimer();}
+bool TryPostLiveSnapshot()
+{
+ ulong now=GetTickCount64();
+ if(lastLiveAttemptMs>0 && now-lastLiveAttemptMs<1000)return false;
+ lastLiveAttemptMs=now;
+ return PostLiveSnapshot();
+}
+void OnTick(){TryPostLiveSnapshot();}
 void OnTimer(){
  datetime now=TimeCurrent();
  if(lastTimerHeartbeat==0||now-lastTimerHeartbeat>=30){Print("SYGNA BRIDGE TIMER | active | symbol=",ActiveSymbol()," timeframe=",Tf()," endpoint=",SygnaLiveEndpoint);lastTimerHeartbeat=now;}
- PostLiveSnapshot();
+ TryPostLiveSnapshot();
  MqlRates r[];ArraySetAsSeries(r,true);
  if(lastSentBar==0){
   int wanted=MathMax(60,MathMin(InitialHistoryCandles,200));
