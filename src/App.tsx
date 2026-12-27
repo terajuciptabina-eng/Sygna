@@ -108,9 +108,9 @@ export default function App() {
       <a className="brand" href="#"><span className="brand-mark">S</span><span>SYGNA<small>MARKET INTELLIGENCE</small></span></a>
       <div className="topbar-right"><span className={`feed-pill ${feed}`}>{feed === "live" ? <Wifi size={13}/> : <WifiOff size={13}/>} {feedText}</span><span className="private-tag"><ShieldCheck size={13}/> PRIVATE WORKSPACE</span></div>
     </header>
-    <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> BINANCE LIVE MARKET DATA · JUSTMARKETS EXECUTION</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>BTCUSD.s market analysis and M15 scenario projections.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.2.0 · PAPER TEST</strong></div></section>
+    <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> BINANCE LIVE MARKET DATA · JUSTMARKETS EXECUTION</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>Live BTCUSDT market reference · MT5 executes BTCUSD.s M15 independently.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.2.0 · PAPER TEST</strong></div></section>
     <nav className="market-tabs" aria-label="Market selection">
-      <div className="market-tab active" aria-label="Locked market BTCUSD.s"><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTCUSD.s</small></span></div>
+      <div className="market-tab active" aria-label="Locked market BTCUSD.s"><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTCUSDT · LIVE REFERENCE</small></span></div>
       <div className="tab-spacer"/><span className="interval-select">FIXED TIMEFRAME <strong>M15</strong></span>
       <button className="icon-button" onClick={() => void load()} disabled={busy} aria-label="Refresh market data"><RefreshCw size={16} className={busy ? "spin" : ""}/></button>
     </nav>
@@ -140,7 +140,7 @@ export default function App() {
           </div>
           <div className="rationale"><b>WHY THIS SETUP?</b>{signal.rationale.map((r, i) => <p key={i}>• {r}</p>)}</div>
         </> : <div className="chart-empty compact"><BrainCircuit size={25}/><b>Insufficient candles</b><span>At least 55 candles are required before analysis.</span></div>}
-        <div className="disclaimer"><ShieldCheck size={15}/><span>Decision support only. No live broker orders are sent by this build.</span></div>
+        <div className="disclaimer"><ShieldCheck size={15}/><span>Binance BTCUSDT is chart reference only. MT5 independently executes BTCUSD.s.</span></div>
       </aside>
     </section>
     {demoMode && <div className="demo-warning"><ShieldCheck size={14}/> DEMO DATA ONLY — simulated prices, not JustMarkets quotes. Paper trades remain virtual.</div>}
