@@ -270,6 +270,10 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    for(int i=0;i<n;i++){r[i]=raw[n-1-i];c[i]=r[i].close;}
    double e20=SygnaEMA(c,n,20),e50=SygnaEMA(c,n,50);
    double rsi=SygnaRSI(c,n,14),atr=SygnaATR(r,n,14),last=c[n-1];
+   // Keep the dashboard score formula in parity; this is a heuristic score, not win probability.
+   double scoreRaw=50.0+MathAbs(e20-e50)/MathMax(atr,1e-9)*12.0+
+      ((e20>e50 && last>e20 && rsi<72.0)?rsi-50.0:50.0-rsi)*0.35;
+   int setupScore=(int)MathMax(0.0,MathMin(95.0,MathRound(scoreRaw)));
    if(!MathIsValidNumber(atr)||atr<=0.0||!MathIsValidNumber(last)||last<=0.0||
       !MathIsValidNumber(e20)||!MathIsValidNumber(e50)||!MathIsValidNumber(rsi))
    {
@@ -300,7 +304,7 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    if(side=="SELL"){t1=SygnaNormalizePrice(symbol,t1,true);t2=SygnaNormalizePrice(symbol,t2,true);t3=SygnaNormalizePrice(symbol,t3,true);}
    SygnaDrawLevels(symbol,tf,r,n,side,dl,dh,slz,sh,el,eh,stop,t1,t2,t3);
    int d=(int)SymbolInfoInteger(symbol,SYMBOL_DIGITS);
-   PrintFormat("SYGNA M15 SIGNAL | %s | %s | heuristic score only; not win probability",TimeToString(r[n-1].time,TIME_DATE|TIME_MINUTES),side);
+   PrintFormat("SYGNA M15 SIGNAL | %s | %s | score=%d/100 | sample=120 CLOSED M15 candles | heuristic only; not win probability",TimeToString(r[n-1].time,TIME_DATE|TIME_MINUTES),side,setupScore);
    PrintFormat("SYGNA INDICATORS | EMA20=%.*f EMA50=%.*f RSI14=%.2f ATR14=%.*f",d,e20,d,e50,rsi,d,atr);
    PrintFormat("SYGNA LEVELS | entry=%.*f..%.*f SL=%.*f TP1=%.*f TP2=%.*f TP3=%.*f",d,el,d,eh,d,stop,d,t1,d,t2,d,t3);
    double liveAsk=SymbolInfoDouble(symbol,SYMBOL_ASK);
