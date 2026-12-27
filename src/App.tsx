@@ -34,9 +34,10 @@ export default function App() {
     if (!silent) { setDemoMode(false); setBusy(true); setError(""); if (!candles.length) setFeed("connecting"); }
     try {
       const data = await fetchMarketCandles(market, interval);
-      setCandles(data.candles); setLivePrice(data.livePrice); setUpdated(Date.now()); setFeed("live");
+      setCandles(data.candles); setLivePrice(data.livePrice); setUpdated(Date.now()); setFeed(data.livePrice && !data.liveStale ? "live" : "delayed");
     } catch (e) {
-      if (!silent) { setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable"); }
+      if (silent) { setFeed(e instanceof Error && e.message.toLowerCase().includes("stale") ? "delayed" : "offline"); }
+      else { setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable"); }
     } finally { if (!silent) setBusy(false); }
   }, [market, interval, candles.length]);
   useEffect(() => { void load(); }, [load]);
