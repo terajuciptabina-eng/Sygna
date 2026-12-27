@@ -7,7 +7,7 @@
 input string InpSymbol = "BTCUSD.s";
 input ENUM_TIMEFRAMES InpTimeframe = PERIOD_M15;
 input double InpLots = 0.01;
-input double InpRiskPercent = 0.25;        // owner-approved temporary per-trade risk cap
+input double InpMaxTradeLossUSD = 1.50;   // owner-approved fixed maximum loss per trade in account currency (USD)
 input double InpDailyLossPercent = 1.0;    // owner-approved daily equity-loss lock
 input int InpMaxSpreadPoints = 500;        // observed JustMarkets BTCUSD.s M15 spread ceiling in points; recalibrate from forward data
 input bool InpEnableLiveTrading = true;   // runtime request; compile-time release gate also required
@@ -374,11 +374,11 @@ int OnInit()
       return INIT_PARAMETERS_INCORRECT;
    }
 
-   if(InpRiskPercent <= 0.0 || InpRiskPercent > 0.25 ||
+   if(InpMaxTradeLossUSD <= 0.0 || InpMaxTradeLossUSD > 1.50 ||
       InpDailyLossPercent <= 0.0 || InpDailyLossPercent > 1.0 ||
       InpMaxSpreadPoints <= 0 || InpMaxSpreadPoints > 500)
    {
-      Print("SYGNA BLOCKED: risk reference/limits exceed the current provisional safety envelope.");
+      Print("SYGNA BLOCKED: per-trade loss cap/daily limits exceed the approved safety envelope.");
       return INIT_PARAMETERS_INCORRECT;
    }
    if(!SymbolSelect(InpSymbol, true))
@@ -426,8 +426,8 @@ void OnTick()
 
    bool dailyOK = DailyLossAllowsNewEntry();
    bool liveRequested = (InpEnableLiveTrading && dailyOK);
-   SygnaEvaluateBTCSignal(InpSymbol, PERIOD_M15, InpLots, InpRiskPercent,
-      g_referenceBalance, InpMaxSpreadPoints, liveRequested, InpMagic);
+   SygnaEvaluateBTCSignal(InpSymbol, PERIOD_M15, InpLots, InpMaxTradeLossUSD,
+      InpMaxSpreadPoints, liveRequested, InpMagic);
 }
 
 void OnDeinit(const int reason)
@@ -500,7 +500,7 @@ void PrintContractDiagnostics()
    double base=(g_dailyBaselineReady?g_referenceBalance:0.0);
    double dailyCap=(g_dailyBaselineReady?g_dayStartEquity*InpDailyLossPercent/100.0:0.0);
    PrintFormat("SYGNA PROVISIONAL RISK | reference=%.2f USD (broker-day opening balance) | trade_cap=%.4f USD | day_start_equity=%.4f %s | cash_flow_adjustment=%.4f %s | daily_cap=%.4f %s | daily enforcement=ACTIVE",
-      base,base*InpRiskPercent/100.0,g_dayStartEquity,AccountInfoString(ACCOUNT_CURRENCY),
+      base,InpMaxTradeLossUSD,g_dayStartEquity,AccountInfoString(ACCOUNT_CURRENCY),
       g_dayCashFlowNet,AccountInfoString(ACCOUNT_CURRENCY),
       dailyCap,AccountInfoString(ACCOUNT_CURRENCY));
    bool volumeOK=(vstep>0.0 && InpLots>=vmin && InpLots<=vmax &&
