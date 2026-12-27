@@ -108,7 +108,7 @@ export default function App() {
       <a className="brand" href="#"><span className="brand-mark">S</span><span>SYGNA<small>MARKET INTELLIGENCE</small></span></a>
       <div className="topbar-right"><span className={`feed-pill ${feed}`}>{feed === "live" ? <Wifi size={13}/> : <WifiOff size={13}/>} {feedText}</span><span className="private-tag"><ShieldCheck size={13}/> PRIVATE WORKSPACE</span></div>
     </header>
-    <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> JUSTMARKETS MT5 MARKET INTELLIGENCE</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>BTCUSD.s market analysis and M15 scenario projections.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.2.0 · PAPER TEST</strong></div></section>
+    <section className="intro"><div><div className="eyebrow"><span className="eyebrow-dot"/> BINANCE LIVE MARKET DATA · JUSTMARKETS EXECUTION</div><h1>Read the market.<br/><em>Anticipate the move.</em></h1><p>BTCUSD.s market analysis and M15 scenario projections.</p></div><div className="intro-meta"><span>PERSONAL EDITION</span><strong>v0.2.0 · PAPER TEST</strong></div></section>
     <nav className="market-tabs" aria-label="Market selection">
       <div className="market-tab active" aria-label="Locked market BTCUSD.s"><span className="coin-icon btc">₿</span><span><b>BITCOIN</b><small>BTCUSD.s</small></span></div>
       <div className="tab-spacer"/><span className="interval-select">FIXED TIMEFRAME <strong>M15</strong></span>
