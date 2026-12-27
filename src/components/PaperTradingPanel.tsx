@@ -61,7 +61,7 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
 
   function openPaperTrade() {
     if (!canOpen || !price || !signal || signal.direction === "WAIT") {
-      setNotice("Trade blocked: require a live MT5 feed and a valid BUY/SELL setup.");
+      setNotice("Trade blocked: require a live Binance feed and a valid BUY/SELL setup.");
       return;
     }
     if (activeMarketTrades >= 1) { setNotice("One open paper position per market is allowed."); return; }
@@ -69,9 +69,9 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
     const quantity = 0.01;
     const stopDistance = Math.abs(price - signal.stopLoss);
     const riskUsd = stopDistance * quantity;
-    const riskBudget = 180 * 0.0025;
+    const riskBudget = 1.50;
     if (!Number.isFinite(stopDistance) || stopDistance <= 0 || riskUsd <= 0) { setNotice("Trade blocked: invalid risk or stop distance."); return; }
-    if (riskUsd > riskBudget) { setNotice(`Trade blocked: estimated stop loss ${riskUsd.toFixed(2)} exceeds the provisional ${riskBudget.toFixed(2)} per-trade cap.`); return; }
+    if (riskUsd > riskBudget) { setNotice(`Trade blocked: estimated stop loss ${riskUsd.toFixed(2)} exceeds the ${riskBudget.toFixed(2)} per-trade cap.`); return; }
     const trade: PaperTrade = {
       id: `P-${Date.now()}`, market, side: signal.direction, entry: price,
       stopLoss: signal.stopLoss, takeProfit: signal.targets[0], quantity, riskUsd,
@@ -88,7 +88,7 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
       ...current, balance: current.balance + pnl,
       trades: current.trades.map(t => t.id === trade.id && t.status === "OPEN" ? { ...t, status: "CLOSED", exit: price, pnl, closedAt: Date.now(), closeReason: "MANUAL" } : t)
     }));
-    setNotice("Paper position closed at the current displayed MT5 price.");
+    setNotice("Paper position closed at the current displayed Binance reference price.");
   }
 
   function resetAccount() {
@@ -114,8 +114,8 @@ export default function PaperTradingPanel({ market, price, signal, feedLive }: P
     {confirmReset && <div className="paper-confirm"><span>Reset virtual balance and erase all paper trade history?</span><button onClick={resetAccount}>Confirm reset</button><button onClick={() => setConfirmReset(false)}>Cancel</button></div>}
     <div className="paper-table-wrap"><table className="paper-table"><thead><tr><th>MARKET / SIDE</th><th>ENTRY</th><th>STOP / TP1</th><th>QTY (SIM)</th><th>STATUS / P&L</th><th/></tr></thead><tbody>
       {state.trades.slice(0, 12).map(t => <tr key={t.id}><td><b>{t.market}</b><small className={t.side === "BUY" ? "positive" : "negative"}>{t.side}</small></td><td>{t.entry.toFixed(t.market === "BTCUSD" ? 2 : 3)}</td><td>{t.stopLoss.toFixed(t.market === "BTCUSD" ? 2 : 3)} / {t.takeProfit.toFixed(t.market === "BTCUSD" ? 2 : 3)}</td><td>{t.quantity.toFixed(5)}</td><td><b className={t.status === "OPEN" ? "neutral" : (t.pnl || 0) >= 0 ? "positive" : "negative"}>{t.status === "OPEN" ? "OPEN" : `${(t.pnl || 0) >= 0 ? "+" : ""}$${(t.pnl || 0).toFixed(2)}`}</b><small>{t.status === "OPEN" ? "Waiting for price" : t.closeReason?.replace("_", " ")}</small></td><td>{t.status === "OPEN" && t.market === market ? <button className="paper-close" onClick={() => closeTrade(t)}><Square size={12}/> CLOSE</button> : "—"}</td></tr>)}
-      {!state.trades.length && <tr><td colSpan={6} className="paper-empty">No paper trades yet. Wait for a valid MT5 signal to enable the open button.</td></tr>}
+      {!state.trades.length && <tr><td colSpan={6} className="paper-empty">No paper trades yet. Wait for a valid market signal to enable the open button.</td></tr>}
     </tbody></table></div>
-    <div className="paper-foot"><Wallet size={13}/> Virtual reference balance: $180 · Fixed volume 0.01 lot · Provisional max stop risk $0.45 · One open BTC position · Local browser storage</div>
+    <div className="paper-foot"><Wallet size={13}/> Virtual reference balance: $180 · Fixed volume 0.01 lot · Max simulated stop risk $1.50 · One open BTC position · Local browser storage</div>
   </section>;
 }
