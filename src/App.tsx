@@ -18,7 +18,7 @@ function makeDemoCandles(): Candle[] {
 
 export default function App() {
   const market: Market = "BTCUSD";
-  const [candles, setCandles] = useState<Candle[]>([]);
+  const [candles, setCandles] = useState<Candle[]>([]); // Closed candles only: signal input.\n  const [chartCandles, setChartCandles] = useState<Candle[]>([]); // Includes current forming candle for display.
   const [livePrice, setLivePrice] = useState<{bid:number;ask:number;time:number}|null>(null);
   const [liveAgeSeconds, setLiveAgeSeconds] = useState<number|null>(null);
   const [liveReceivedAt, setLiveReceivedAt] = useState<number|null>(null);
@@ -38,7 +38,7 @@ export default function App() {
     if (!silent) { setDemoMode(false); setBusy(true); setError(""); if (!candles.length) setFeed("connecting"); }
     try {
       const data = await fetchMarketCandles(market, interval);
-      setCandles(data.candles); setLivePrice(data.livePrice); setLiveAgeSeconds(data.liveAgeSeconds); setLiveReceivedAt(data.liveReceivedAt); setLiveStatusReason(data.liveStatusReason); setCandleAgeSeconds(data.candleAgeSeconds); setUpdated(Date.now()); setFeed(data.livePrice && !data.liveStale ? "live" : "delayed");
+      setCandles(data.candles); setChartCandles(data.chartCandles); setLivePrice(data.livePrice); setLiveAgeSeconds(data.liveAgeSeconds); setLiveReceivedAt(data.liveReceivedAt); setLiveStatusReason(data.liveStatusReason); setCandleAgeSeconds(data.candleAgeSeconds); setUpdated(Date.now()); setFeed(data.livePrice && !data.liveStale ? "live" : "delayed");
     } catch (e) {
       if (silent) { setFeed(e instanceof Error && e.message.toLowerCase().includes("stale") ? "delayed" : "offline"); }
       else { setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable"); }
@@ -98,7 +98,7 @@ export default function App() {
     </section>
     <section className="content-grid">
       <article className="panel chart-panel"><div className="panel-heading"><div><div className="panel-kicker">PRICE ACTION / PROJECTION</div><h2>{marketLabel(market)}</h2></div><span className="chart-legend"><i className="legend-candle"/> Actual <i className="legend-projection"/> Scenario</span></div>
-        {candles.length ? <MarketChart candles={candles} signal={signal} market={market} interval={interval}/> : <div className="chart-empty"><Activity size={28}/><b>{feed === "offline" ? "MT5 market data unavailable" : "Waiting for MT5 market data"}</b><span>Attach the SYGNA BTC bridge to BTCUSD.s M15 in desktop MT5.</span><button className="demo-button" onClick={startDemo}>START DEMO FEED · SIMULATED DATA</button></div>}
+        {chartCandles.length ? <MarketChart candles={chartCandles} signal={signal} market={market} interval={interval}/> : <div className="chart-empty"><Activity size={28}/><b>{feed === "offline" ? "MT5 market data unavailable" : "Waiting for MT5 market data"}</b><span>Attach the SYGNA BTC bridge to BTCUSD.s M15 in desktop MT5.</span><button className="demo-button" onClick={startDemo}>START DEMO FEED · SIMULATED DATA</button></div>}
         <div className="chart-foot"><span><i className="legend-candle"/> Closed MT5 OHLC candles</span><span><i className="legend-projection"/> Illustrative scenario path, not a guaranteed forecast</span></div>
       </article>
       <aside className="panel signal-panel"><div className="panel-heading"><div><div className="panel-kicker">SIGNAL ENGINE</div><h2>Trade setup</h2></div><Crosshair size={19}/></div>
