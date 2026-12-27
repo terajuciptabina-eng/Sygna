@@ -59,8 +59,13 @@ const required = [
   [/OrderCalcProfit\(/, "broker-side risk calculation missing"],
   [/invalid indicator.*price data; fail closed/, "MQL signal engine must reject invalid indicator values"],
   [/OrderCalcMargin\(orderType,symbol,lots,marginPrice,requiredMargin\)/, "signal preflight must calculate required margin"],
-  [/existingPositions==0/, "account-wide one-position guard must be checked"],
+  [/SygnaPositionBlocksEntry\(symbol,magic,existingPositions,sygnaPositions,manualPositions\)/, "exposure guard must distinguish SYGNA from manual positions and fail closed"],
+  [/positionMagic==magic/, "SYGNA-owned positions must block duplicate entries"],
   [/marginOK && volumeOK && tradeModeOK && exposureOK && quoteOK/, "all preflight guards must be required for eligibility"],
+  [/ACCOUNT_MARGIN_MODE_RETAIL_HEDGING/, "manual positions may be isolated only on hedging accounts"],
+  [/positionMagic==magic/, "SYGNA-owned positions must block duplicate entries"],
+  [/manual_or_other/, "manual and other-EA exposure must be diagnosed"],
+  [/side=="WAIT"\?"N\/A"/, "WAIT signals must not report directional checks as failures"],
   [/SygnaNormalizePrice\(symbol,stop,false\)/, "BUY stop must be normalized to broker tick size"],
   [/SygnaNormalizePrice\(symbol,stop,true\)/, "SELL stop must be normalized to broker tick size"],
   [/bool stopsOK=/, "SL/TP stop-distance preflight must be enforced"],
@@ -74,7 +79,7 @@ for (const [pattern, message] of required) {
     : message.includes("worker") ? worker
     : message.includes("paper account") ? paper
     : message.includes("dashboard") ? app
-    : message.includes("signal engine") || message.includes("preflight") || message.includes("one-position guard") || message.includes("stop must be normalized") || message.includes("TP1 must") || message.includes("SL/TP stop-distance") || message.includes("signal must explicitly report") ? signal
+    : message.includes("signal engine") || message.includes("preflight") || message.includes("exposure guard") || message.includes("manual positions") || message.includes("SYGNA-owned") || message.includes("manual and other-EA") || message.includes("WAIT signals") || message.includes("one-position guard") || message.includes("stop must be normalized") || message.includes("TP1 must") || message.includes("SL/TP stop-distance") || message.includes("signal must explicitly report") ? signal
     : ea;
   assert.match(source, pattern, message);
 }
