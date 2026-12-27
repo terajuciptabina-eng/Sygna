@@ -40,8 +40,9 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const candles=(q.results||[]).reverse(),newest=candles.length?Number(candles[candles.length-1].time):0,maxAge=1800;
   const live=await env.DB.prepare("SELECT bar_time AS time,open,high,low,close,volume,bid,ask,tick_time,received_at FROM market_live WHERE symbol=? AND timeframe=?").bind(symbol,tf).first();
   const liveRow=live as (Record<string,number>|null);
-  const liveStale=!liveRow||Date.now()-Number(liveRow.received_at)>5000;
-  return json({symbol,timeframe:tf,candles,liveCandle:liveRow&&!liveStale?{time:Number(liveRow.time),open:Number(liveRow.open),high:Number(liveRow.high),low:Number(liveRow.low),close:Number(liveRow.close),volume:Number(liveRow.volume)}:null,livePrice:liveRow&&!liveStale?{bid:Number(liveRow.bid),ask:Number(liveRow.ask),time:Number(liveRow.tick_time)}:null,liveStale,stale:!newest||Date.now()/1000-newest>maxAge},200,origin);
+  const liveAgeSeconds=liveRow?Math.max(0,Date.now()/1000-Number(liveRow.tick_time)):null;
+  const liveStale=!liveRow||liveAgeSeconds===null||!Number.isFinite(liveAgeSeconds)||liveAgeSeconds>5;
+  return json({symbol,timeframe:tf,candles,liveCandle:liveRow&&!liveStale?{time:Number(liveRow.time),open:Number(liveRow.open),high:Number(liveRow.high),low:Number(liveRow.low),close:Number(liveRow.close),volume:Number(liveRow.volume)}:null,livePrice:liveRow&&!liveStale?{bid:Number(liveRow.bid),ask:Number(liveRow.ask),time:Number(liveRow.tick_time)}:null,liveAgeSeconds,liveReceivedAt:liveRow?Number(liveRow.received_at):null,liveStale,stale:!newest||Date.now()/1000-newest>maxAge},200,origin);
  }
  return json({error:"not_found"},404,origin);
 }};
