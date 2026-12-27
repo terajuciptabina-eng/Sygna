@@ -9,10 +9,10 @@ input ENUM_TIMEFRAMES SygnaTimeframe=PERIOD_M15;
 input int SendEverySeconds=1;
 input int InitialHistoryCandles=120;
 datetime lastSentBar=0;
-datetime lastLiveDiagnostic=0;
-datetime lastTimerHeartbeat=0;
+ulong lastLiveDiagnosticMs=0;
+ulong lastTimerHeartbeatMs=0;
 ulong lastLiveAttemptMs=0;
-void LiveDiagnostic(string message){datetime now=TimeCurrent();if(lastLiveDiagnostic==0||now-lastLiveDiagnostic>=30){Print("SYGNA LIVE FEED DIAGNOSTIC | ",message);lastLiveDiagnostic=now;}}
+void LiveDiagnostic(string message){ulong now=GetTickCount64();if(lastLiveDiagnosticMs==0||now-lastLiveDiagnosticMs>=30000){Print("SYGNA LIVE FEED DIAGNOSTIC | ",message);lastLiveDiagnosticMs=now;}}
 string ActiveSymbol(){return SygnaSymbol;}
 string Tf(){if(SygnaTimeframe==PERIOD_M15)return "M15";if(SygnaTimeframe==PERIOD_H1)return "H1";if(SygnaTimeframe==PERIOD_H4)return "H4";if(SygnaTimeframe==PERIOD_D1)return "D1";return "";}
 string CandleJson(MqlRates &b){return StringFormat("{\"symbol\":\"%s\",\"timeframe\":\"%s\",\"time\":%I64d,\"open\":%.8f,\"high\":%.8f,\"low\":%.8f,\"close\":%.8f,\"volume\":%I64d}",ActiveSymbol(),Tf(),(long)b.time,b.open,b.high,b.low,b.close,(long)b.tick_volume);}
@@ -46,9 +46,9 @@ int OnInit(){
  if(SygnaToken==""||SygnaToken=="SET_YOUR_WORKER_SECRET"){Print("SYGNA bridge blocked: configure the Worker ingest token in EA inputs.");return INIT_PARAMETERS_INCORRECT;}
  if(!SymbolSelect(s,true))return INIT_FAILED;
  int timerMs=1000*MathMax(1,SendEverySeconds);
- if(!EventSetMillisecondTimer(timerMs)){Print("SYGNA bridge millisecond timer failed | interval_ms=",timerMs," error=",GetLastError());return INIT_FAILED;}Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; live tick + candle feed; no orders.");return INIT_SUCCEEDED;
+ if(!EventSetMillisecondTimer(timerMs)){Print("SYGNA bridge millisecond timer failed | interval_ms=",timerMs," error=",GetLastError());return INIT_FAILED;}Print("SYGNA BRIDGE TIMER | started | interval_ms=",timerMs," symbol=",s," timeframe=",Tf());Print("SYGNA MT5 data bridge: ",s," ",Tf(),"; live tick + candle feed; no orders.");return INIT_SUCCEEDED;
 }
-void OnDeinit(const int reason){EventKillTimer();}
+void OnDeinit(const int reason){EventKillTimer();Print("SYGNA BRIDGE STOPPED | reason=",reason);}
 bool TryPostLiveSnapshot()
 {
  ulong now=GetTickCount64();
@@ -58,8 +58,8 @@ bool TryPostLiveSnapshot()
 }
 void OnTick(){TryPostLiveSnapshot();}
 void OnTimer(){
- datetime now=TimeCurrent();
- if(lastTimerHeartbeat==0||now-lastTimerHeartbeat>=30){Print("SYGNA BRIDGE TIMER | active | symbol=",ActiveSymbol()," timeframe=",Tf()," endpoint=",SygnaLiveEndpoint);lastTimerHeartbeat=now;}
+ ulong now=GetTickCount64();
+ if(lastTimerHeartbeatMs==0||now-lastTimerHeartbeatMs>=30000){Print("SYGNA BRIDGE TIMER | active | uptime_ms=",now," symbol=",ActiveSymbol()," timeframe=",Tf()," endpoint=",SygnaLiveEndpoint);lastTimerHeartbeatMs=now;}
  TryPostLiveSnapshot();
  MqlRates r[];ArraySetAsSeries(r,true);
  if(lastSentBar==0){
