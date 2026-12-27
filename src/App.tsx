@@ -18,7 +18,8 @@ function makeDemoCandles(): Candle[] {
 
 export default function App() {
   const market: Market = "BTCUSD";
-  const [candles, setCandles] = useState<Candle[]>([]); // Closed candles only: signal input.\n  const [chartCandles, setChartCandles] = useState<Candle[]>([]); // Includes current forming candle for display.
+  const [candles, setCandles] = useState<Candle[]>([]); // Closed candles only: signal input.
+  const [chartCandles, setChartCandles] = useState<Candle[]>([]); // Includes current forming candle for display.
   const [livePrice, setLivePrice] = useState<{bid:number;ask:number;time:number}|null>(null);
   const [liveAgeSeconds, setLiveAgeSeconds] = useState<number|null>(null);
   const [liveReceivedAt, setLiveReceivedAt] = useState<number|null>(null);
@@ -62,12 +63,23 @@ export default function App() {
         next[next.length - 1] = { ...last, high: Math.max(last.high, close), low: Math.min(last.low, close), close };
         return next;
       });
+      setChartCandles(current => {
+        if (!current.length) return current;
+        const next = [...current];
+        const last = next[next.length - 1];
+        const tick = 2.4 * (Math.random() - 0.48);
+        const close = Math.max(0.01, last.close + tick);
+        next[next.length - 1] = { ...last, high: Math.max(last.high, close), low: Math.min(last.low, close), close };
+        return next;
+      });
       setUpdated(Date.now());
     }, 3000);
     return () => window.clearInterval(timer);
   }, [demoMode]);
   function startDemo() {
-    setCandles(makeDemoCandles());
+    const demoCandles = makeDemoCandles();
+    setCandles(demoCandles);
+    setChartCandles(demoCandles);
     setLivePrice(null);
     setLiveAgeSeconds(null); setLiveReceivedAt(null); setLiveStatusReason("DEMO_MODE"); setCandleAgeSeconds(null);
     setUpdated(Date.now());
