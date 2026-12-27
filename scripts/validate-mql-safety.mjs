@@ -24,7 +24,7 @@ const required = [
   [/BuildDailyStartBalance\(reconstructedReference\)/, "broker-day opening balance must be reconstructed from account history"],
   [/ACCOUNT_BALANCE\) - dealsNet - cashFlowNet/, "risk reference must follow broker-day opening balance, not a hard-coded amount"],
   [/GlobalVariableSet\(referenceKey, reconstructedReference\)/, "broker-day reference balance must be persisted"],
-  [/g_referenceBalance, InpMaxSpreadPoints/, "signal risk budget must use the persisted dynamic reference balance"],
+  [/SygnaEvaluateBTCSignal\\(InpSymbol,\\s*PERIOD_M15,\\s*InpLots,\\s*InpMaxTradeLossUSD,/, "signal risk budget must use the fixed USD 1.50 cap"],
   [/InpRiskPercent > 0\.25/, "per-trade risk cap cannot exceed provisional 0.25 percent"],
   [/InpDailyLossPercent > 1\.0/, "daily loss cap cannot exceed provisional 1 percent"],
   [/InpMaxSpreadPoints > 500/, "spread cap cannot exceed observed provisional ceiling"],
