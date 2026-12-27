@@ -261,7 +261,7 @@ void SygnaExecuteMarketOrder(const string symbol,const string side,const double 
       Print("SYGNA CRITICAL ALERT | full fill reported but matching position not found; no retry; inspect broker positions/history immediately.");
 }
 
-void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const double lots,const double riskPercent,const double riskBalance,const int maxSpreadPoints,const bool liveRequested,const ulong magic)
+void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const double lots,const double riskCapUSD,const int maxSpreadPoints,const bool liveRequested,const ulong magic)
 {
    MqlRates raw[];ArraySetAsSeries(raw,true);
    int n=CopyRates(symbol,tf,1,120,raw);
@@ -309,7 +309,7 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    PrintFormat("SYGNA LEVELS | entry=%.*f..%.*f SL=%.*f TP1=%.*f TP2=%.*f TP3=%.*f",d,el,d,eh,d,stop,d,t1,d,t2,d,t3);
    double liveAsk=SymbolInfoDouble(symbol,SYMBOL_ASK);
    double liveBid=SymbolInfoDouble(symbol,SYMBOL_BID);
-   double riskBudget=riskBalance*riskPercent/100.0;
+   double riskBudget=riskCapUSD;
    double point=SymbolInfoDouble(symbol,SYMBOL_POINT);
    int spreadPoints=(point>0.0?(int)MathRound((liveAsk-liveBid)/point):0);
    bool spreadOK=(maxSpreadPoints<=0 || spreadPoints<=maxSpreadPoints);
