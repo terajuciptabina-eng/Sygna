@@ -20,6 +20,10 @@ export default function App() {
   const market: Market = "BTCUSD";
   const [candles, setCandles] = useState<Candle[]>([]);
   const [livePrice, setLivePrice] = useState<{bid:number;ask:number;time:number}|null>(null);
+  const [liveAgeSeconds, setLiveAgeSeconds] = useState<number|null>(null);
+  const [liveReceivedAt, setLiveReceivedAt] = useState<number|null>(null);
+  const [liveStatusReason, setLiveStatusReason] = useState("NO_LIVE_QUOTE");
+  const [candleAgeSeconds, setCandleAgeSeconds] = useState<number|null>(null);
   const [feed, setFeed] = useState<FeedState>("connecting");
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<number | null>(null);
@@ -34,7 +38,7 @@ export default function App() {
     if (!silent) { setDemoMode(false); setBusy(true); setError(""); if (!candles.length) setFeed("connecting"); }
     try {
       const data = await fetchMarketCandles(market, interval);
-      setCandles(data.candles); setLivePrice(data.livePrice); setUpdated(Date.now()); setFeed(data.livePrice && !data.liveStale ? "live" : "delayed");
+      setCandles(data.candles); setLivePrice(data.livePrice); setLiveAgeSeconds(data.liveAgeSeconds); setLiveReceivedAt(data.liveReceivedAt); setLiveStatusReason(data.liveStatusReason); setCandleAgeSeconds(data.candleAgeSeconds); setUpdated(Date.now()); setFeed(data.livePrice && !data.liveStale ? "live" : "delayed");
     } catch (e) {
       if (silent) { setFeed(e instanceof Error && e.message.toLowerCase().includes("stale") ? "delayed" : "offline"); }
       else { setFeed("offline"); setError(e instanceof Error ? e.message : "Market feed unavailable"); }
@@ -65,6 +69,7 @@ export default function App() {
   function startDemo() {
     setCandles(makeDemoCandles());
     setLivePrice(null);
+    setLiveAgeSeconds(null); setLiveReceivedAt(null); setLiveStatusReason("DEMO_MODE"); setCandleAgeSeconds(null);
     setUpdated(Date.now());
     setFeed("demo");
     setDemoMode(true);
@@ -89,7 +94,7 @@ export default function App() {
       <article className="metric-card"><span className="metric-label">LAST MT5 PRICE</span><strong className="price-value">{price ? "$" + format(price) : "—"}</strong><span className={change >= 0 ? "change positive" : "change negative"}>{change >= 0 ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>} {price ? change.toFixed(2) + (livePrice ? "% · live bid" : "% · last candle") : "Awaiting MT5 feed"}</span></article>
       <article className="metric-card"><span className="metric-label">DIRECTIONAL BIAS</span><strong className={`bias-value ${directionClass}`}>{signal?.direction ?? "ANALYSING"}</strong><span className="metric-foot">Rule-based technical assessment</span></article>
       <article className="metric-card"><span className="metric-label">SETUP QUALITY SCORE</span><strong className="score-value">{signal ? signal.score + "/100" : "—"}</strong><span className="metric-foot">Not a probability of profit</span></article>
-      <article className="metric-card"><span className="metric-label">MARKET DATA</span><strong className={`data-value ${feed}`}>{feedText}</strong><span className="metric-foot">{livePrice ? "Broker tick " + new Date(livePrice.time * 1000).toLocaleTimeString() : updated ? "Last checked " + new Date(updated).toLocaleTimeString() + " · candle fallback" : "No timestamp yet"}</span></article>
+      <article className="metric-card"><span className="metric-label">MARKET DATA</span><strong className={`data-value ${feed}`}>{feedText}</strong><span className="metric-foot">{livePrice ? "Broker tick " + new Date(livePrice.time * 1000).toLocaleTimeString() + " · quote age " + (liveAgeSeconds ?? 0).toFixed(1) + "s" : feed === "delayed" ? liveStatusReason.replaceAll("_"," ") + " · age " + (liveAgeSeconds === null ? "unknown" : liveAgeSeconds.toFixed(1) + "s") + (liveReceivedAt ? " · received " + new Date(liveReceivedAt).toLocaleTimeString() : "") : feed === "demo" ? "Simulated feed only" : updated ? "Last API check " + new Date(updated).toLocaleTimeString() + (candleAgeSeconds === null ? "" : " · candle age " + Math.max(0, candleAgeSeconds).toFixed(0) + "s") : "No timestamp yet"}</span></article>
     </section>
     <section className="content-grid">
       <article className="panel chart-panel"><div className="panel-heading"><div><div className="panel-kicker">PRICE ACTION / PROJECTION</div><h2>{marketLabel(market)}</h2></div><span className="chart-legend"><i className="legend-candle"/> Actual <i className="legend-projection"/> Scenario</span></div>
