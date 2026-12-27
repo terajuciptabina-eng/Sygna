@@ -8,7 +8,23 @@ describe("technical indicators", () => {
   it("returns 100 for a strictly rising RSI series", () => { expect(rsi(closes)).toBe(100); });
   it("returns neutral RSI for a flat market", () => { expect(rsi(Array(20).fill(100))).toBe(50); });
   it("calculates a positive ATR", () => { expect(atr(candles)).toBeGreaterThan(0); });
-  it("uses only the latest 120 candles so dashboard calculations match the MT5 sample window", async () => {\n    const { buildSignal } = await import("./indicators");\n    const series: Candle[] = Array.from({ length: 150 }, (_, i) => {\n      const close = 100 + i * 0.08 + Math.sin(i * 0.6) * 0.4;\n      return { time: i * 900, open: close - 0.1, high: close + 0.3, low: close - 0.3, close };\n    });\n    const full = buildSignal("BTCUSD", series);\n    const windowed = buildSignal("BTCUSD", series.slice(-120));\n    expect(full).not.toBeNull();\n    expect(full).toMatchObject({\n      direction: windowed?.direction, score: windowed?.score,\n      entryLow: windowed?.entryLow, entryHigh: windowed?.entryHigh,\n      stopLoss: windowed?.stopLoss, targets: windowed?.targets,\n    });\n  });\n\n  it("builds bounded supply and demand zones and ordered trade levels", async () => {
+  it("uses only the latest 120 candles so dashboard calculations match the MT5 sample window", async () => {
+    const { buildSignal } = await import("./indicators");
+    const series: Candle[] = Array.from({ length: 150 }, (_, i) => {
+      const close = 100 + i * 0.08 + Math.sin(i * 0.6) * 0.4;
+      return { time: i * 900, open: close - 0.1, high: close + 0.3, low: close - 0.3, close };
+    });
+    const full = buildSignal("BTCUSD", series);
+    const windowed = buildSignal("BTCUSD", series.slice(-120));
+    expect(full).not.toBeNull();
+    expect(full).toMatchObject({
+      direction: windowed?.direction, score: windowed?.score,
+      entryLow: windowed?.entryLow, entryHigh: windowed?.entryHigh,
+      stopLoss: windowed?.stopLoss, targets: windowed?.targets,
+    });
+  });
+
+  it("builds bounded supply and demand zones and ordered trade levels", async () => {
     const { buildSignal } = await import("./indicators");
     const series: Candle[] = Array.from({ length: 100 }, (_, i) => {
       const close = 100 + i * 0.12 + Math.sin(i * 0.8) * 0.55;
