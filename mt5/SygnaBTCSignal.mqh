@@ -46,6 +46,29 @@ double SygnaNormalizePrice(const string symbol,const double price,const bool rou
 }
 
 
+// Hedging accounts can isolate manual positions from SYGNA positions.
+// Netting accounts cannot: any existing position on the symbol blocks a new entry.
+bool SygnaPositionBlocksEntry(const string symbol,const ulong magic,
+   int &symbolPositions,int &sygnaPositions,int &manualPositions)
+{
+   symbolPositions=0;
+   sygnaPositions=0;
+   manualPositions=0;
+   bool hedging=(AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING);
+   for(int i=0;i<PositionsTotal();i++)
+   {
+      ulong ticket=PositionGetTicket(i);
+      if(ticket==0) return true; // inspection failure: fail closed
+      if(PositionGetString(POSITION_SYMBOL)!=symbol) continue;
+      symbolPositions++;
+      ulong positionMagic=(ulong)PositionGetInteger(POSITION_MAGIC);
+      if(positionMagic==magic) sygnaPositions++;
+      else manualPositions++;
+      if(!hedging || positionMagic==magic) return true;
+   }
+   return false;
+}
+
 bool SygnaAttemptExists(const string symbol,const datetime bar)
 {
    string key=StringFormat("SYGNA_ATTEMPT_%I64d_%s_%I64d",AccountInfoInteger(ACCOUNT_LOGIN),symbol,(long)bar);
@@ -96,12 +119,13 @@ void SygnaExecuteMarketOrder(const string symbol,const string side,const double 
    if(mode!=SYMBOL_TRADE_MODE_FULL && !(side=="BUY" && mode==SYMBOL_TRADE_MODE_LONGONLY) &&
       !(side=="SELL" && mode==SYMBOL_TRADE_MODE_SHORTONLY))
    { Print("SYGNA EXECUTION | broker trade mode blocks direction; reject."); return; }
-   for(int i=0;i<PositionsTotal();i++)
+   int symbolPositions=0,sygnaPositions=0,manualPositions=0;
+   if(SygnaPositionBlocksEntry(symbol,magic,symbolPositions,sygnaPositions,manualPositions))
    {
-      ulong ticket=PositionGetTicket(i);
-      if(ticket==0) { Print("SYGNA EXECUTION | cannot inspect open positions; reject."); return; }
-      if(PositionGetString(POSITION_SYMBOL)==symbol)
-      { Print("SYGNA EXECUTION | BTC position already open; reject."); return; }
+      PrintFormat("SYGNA EXECUTION | exposure conflict; reject. symbol_positions=%d sygna_positions=%d manual_or_other=%d account_mode=%s",
+         symbolPositions,sygnaPositions,manualPositions,
+         AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING?"HEDGING":"NETTING/OTHER");
+      return;
    }
    // Recheck the persisted account-wide daily equity guard at the final execution boundary.
    // This is deliberately after quote/risk/margin/exposure checks and before the attempt marker.
@@ -226,14 +250,9 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
    bool tradeModeOK=(tradeMode==SYMBOL_TRADE_MODE_FULL ||
       (side=="BUY" && tradeMode==SYMBOL_TRADE_MODE_LONGONLY) ||
       (side=="SELL" && tradeMode==SYMBOL_TRADE_MODE_SHORTONLY));
-   int existingPositions=0;
-   for(int p=0;p<PositionsTotal();p++)
-   {
-      ulong ticket=PositionGetTicket(p);
-      if(ticket==0) continue;
-      if(PositionGetString(POSITION_SYMBOL)==symbol) existingPositions++;
-   }
-   bool exposureOK=(existingPositions==0);
+   int existingPositions=0,sygnaPositions=0,manualPositions=0;
+   bool exposureConflict=SygnaPositionBlocksEntry(symbol,magic,existingPositions,sygnaPositions,manualPositions);
+   bool exposureOK=!exposureConflict;
    bool quoteOK=(liveAsk>0.0 && liveBid>0.0 && liveAsk>=liveBid);
    double pointSize=SymbolInfoDouble(symbol,SYMBOL_POINT);
    long stopsLevel=SymbolInfoInteger(symbol,SYMBOL_TRADE_STOPS_LEVEL);
@@ -268,15 +287,24 @@ void SygnaEvaluateBTCSignal(const string symbol,const ENUM_TIMEFRAMES tf,const d
       PrintFormat("SYGNA RISK CHECK | stop_loss_estimate=%.2f USD | budget=%.2f USD | spread=%d/%d points | margin=%.2f | result=%s",
          MathAbs(estimatedLoss),riskBudget,spreadPoints,maxSpreadPoints,requiredMargin,
          riskWithinBudget?"WITHIN BUDGET":"REJECT");
-   PrintFormat("SYGNA PRE-FLIGHT | margin=%s volume=%s trade_mode=%s exposure=%s quote=%s stops=%s SL_points=%.1f TP1_points=%.1f min_stop_points=%.1f open_BTC_positions=%d",
-      marginOK?"PASS":"FAIL",volumeOK?"PASS":"FAIL",tradeModeOK?"PASS":"FAIL",
-      exposureOK?"PASS":"BLOCK",quoteOK?"PASS":"FAIL",stopsOK?"PASS":"FAIL",stopDistancePoints,targetDistancePoints,minimumStopPoints,existingPositions);
-   PrintFormat("SYGNA TRADE ELIGIBILITY | direction=%s | status=%s | live_orders=LOCKED",
-      side,tradeEligible?"PASS":"BLOCKED");
+   string liveOrderStatus=(side=="WAIT"?"NOT_APPLICABLE":
+      (tradeEligible && liveRequested?"READY":"BLOCKED"));
+   PrintFormat("SYGNA PRE-FLIGHT | margin=%s volume=%s trade_mode=%s exposure=%s quote=%s stops=%s SL_points=%.1f TP1_points=%.1f min_stop_points=%.1f open_BTC_positions=%d sygna_positions=%d manual_or_other=%d account_mode=%s",
+      side=="WAIT"?"N/A":(marginOK?"PASS":"FAIL"),
+      side=="WAIT"?"N/A":(volumeOK?"PASS":"FAIL"),
+      side=="WAIT"?"N/A":(tradeModeOK?"PASS":"FAIL"),
+      side=="WAIT"?"N/A":(exposureOK?"PASS":"BLOCK"),
+      quoteOK?"PASS":"FAIL",
+      side=="WAIT"?"N/A":(stopsOK?"PASS":"FAIL"),
+      stopDistancePoints,targetDistancePoints,minimumStopPoints,
+      existingPositions,sygnaPositions,manualPositions,
+      AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING?"HEDGING":"NETTING/OTHER");
+   PrintFormat("SYGNA TRADE ELIGIBILITY | direction=%s | status=%s | live_orders=%s",
+      side,side=="WAIT"?"NOT_APPLICABLE":(tradeEligible?"PASS":"BLOCKED"),liveOrderStatus);
    if(tradeEligible && liveRequested)
       SygnaExecuteMarketOrder(symbol,side,lots,stop,t1,riskBudget,maxSpreadPoints,magic,r[n-1].time);
    else if(tradeEligible)
-      Print("SYGNA EXECUTION LOCK | InpEnableLiveTrading=false; signal only.");
-   PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f | LIVE EXECUTION LOCKED",dl,dh,slz,sh);
+      Print("SYGNA EXECUTION LOCK | runtime live request is disabled; signal only.");
+   PrintFormat("SYGNA ZONES | demand=%.2f..%.2f supply=%.2f..%.2f",dl,dh,slz,sh);
 }
 #endif
